@@ -32,38 +32,10 @@ export const useAIStore = defineStore('ai', () => {
     };
 
 
-    // Room-related state and methods
-    const room = ref({
-        name: "",
-        context: "",
-        display: false,
-        description: "",
-        enhance: false,
-        in_depth: {}
-    });
-
-    function clearRoom() {
-        room.value.name = "";
-        room.value.context = "";
-        room.value.display = false; // tells to show the room
-
-        // generated when displayed
-        room.value.description = "";
-        room.value.accent = "";
-
-        // enhance flags to use in_depth features
-        room.value.enhance = false;
-        room.value.in_depth = {};
-    }
-
     return {
         // AI
         apiBaseUrl,
         thinking,
-        prompt,
-
-        // Room
-        room,
-        clearRoom
+        prompt
     };
 });

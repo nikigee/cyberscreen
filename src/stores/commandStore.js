@@ -2,6 +2,7 @@ import { ref, computed, watch, getCurrentInstance } from 'vue';
 import { defineStore } from 'pinia';
 import { useAIStore } from '@/stores/datafort';
 import { useMagicDice } from './mdStore';
+import { useSaveStore } from '@/stores/saveStore';
 import * as bootstrap from 'bootstrap'; // Import Bootstrap JS
 
 const COMMAND_DEFS = {
@@ -29,15 +30,12 @@ const COMMAND_DEFS = {
             prompt: { desc: 'Send AI prompt: ai prompt "text" [smart=true/false]' }
         }
     },
-    room: {
-        desc: 'Manage room',
+    save: { desc: 'Save encounter: save "name"' },
+    load: { desc: 'Load encounter: load "name"' },
+    clear: {
+        desc: 'Clear hostiles from board (or "clear all" to include friendlies)',
         sub: {
-            clear: { desc: 'Clear room' },
-            more: { desc: 'Toggle room enhance' },
-            mission: { desc: 'Set objective: room mission "objective"' },
-            objective: { alias: 'mission' },
-            add: { desc: 'Add details: room add "instructions" [word count]' },
-            navigate: { desc: 'Navigate: room navigate "destination"' }
+            all: { desc: 'Clear all entities including friendlies' }
         }
     }
 };
@@ -64,8 +62,7 @@ const ENTITY_CMDS = {
 export const useCommandStore = defineStore('command', () => {
     const ai = useAIStore();
     const { md, cyberlog, roll } = useMagicDice();
-
-    const room = ai.room;
+    const saveStore = useSaveStore();
 
     class Entity {
         constructor(props = {}) {
@@ -156,6 +153,36 @@ export const useCommandStore = defineStore('command', () => {
     const currentSuggestions = computed(() => {
         if (!command.value.trim() && !command.value.endsWith(' ')) return [];
 
+        // Special handling for `load` and `save` encounter name autofill (supports spaces & quotes)
+        const saveLoadMatch = command.value.match(/^(load|save)\s+(.*)$/i);
+        if (saveLoadMatch) {
+            const cmd = saveLoadMatch[1].toLowerCase();
+            const rawArg = saveLoadMatch[2];
+            const query = rawArg.replace(/^"+|"+$/g, '').trim().toLowerCase();
+
+            // Hide dropdown once the user has completed a quoted exact match
+            if (/^"[^"]+"\s*$/.test(rawArg) && saveStore.saves.some(s => s.name.toLowerCase() === query)) {
+                return [];
+            }
+
+            const matching = saveStore.saves
+                .filter(s => !query || s.name.toLowerCase().includes(query))
+                .sort((a, b) => {
+                    if (!query) return 0;
+                    const aStarts = a.name.toLowerCase().startsWith(query) ? 0 : 1;
+                    const bStarts = b.name.toLowerCase().startsWith(query) ? 0 : 1;
+                    return aStarts - bStarts;
+                });
+
+            return matching.map(save => ({
+                text: `"${save.name}"`,
+                description: cmd === 'save'
+                    ? `Overwrite · ${saveStore.getSaveSummary(save)}`
+                    : saveStore.getSaveSummary(save),
+                fullCommand: `${cmd} "${save.name}"`
+            }));
+        }
+
         const tokens = getTokens(command.value);
         if (tokens.length === 0) return [];
 
@@ -203,13 +230,22 @@ export const useCommandStore = defineStore('command', () => {
         return suggestions;
     });
 
-    const applySuggestion = (suggestionText) => {
+    const applySuggestion = (suggestion) => {
+        if (suggestion && typeof suggestion === 'object' && suggestion.fullCommand) {
+            command.value = suggestion.fullCommand;
+            return;
+        }
+        const suggestionText = typeof suggestion === 'string' ? suggestion : suggestion.text;
         const lastSpace = command.value.lastIndexOf(' ');
         if (lastSpace === -1) {
             command.value = suggestionText + ' ';
         } else {
             command.value = command.value.substring(0, lastSpace + 1) + suggestionText + ' ';
         }
+    };
+
+    const resetHistoryIndex = () => {
+        historyIndex.value = -1;
     };
 
     const navigateHistory = (dir) => {
@@ -298,6 +334,49 @@ export const useCommandStore = defineStore('command', () => {
     const saveEntities = () => {
         localStorage.setItem("saved_entities", JSON.stringify(Array.from(entities.value.entries())));
         console.log("saved entity list");
+    };
+
+    const getHostileEntries = () => {
+        return Array.from(entities.value.entries()).filter(([, entity]) => !entity.friendly);
+    };
+
+    const replaceHostiles = (savedEntries = []) => {
+        let preservedFriendlies = 0;
+
+        for (const [k, entity] of Array.from(entities.value.entries())) {
+            if (entity.friendly) {
+                preservedFriendlies++;
+            } else {
+                entities.value.delete(k);
+            }
+        }
+
+        let loadedCount = 0;
+        if (Array.isArray(savedEntries)) {
+            savedEntries.forEach(([savedId, savedData]) => {
+                if (!savedData || savedData.friendly) return;
+
+                let id = (typeof savedId === 'string' && savedId.trim()) ? savedId.trim() : genID();
+                let bump = 0;
+                while (entities.value.has(id)) {
+                    bump++;
+                    id = ((new Date()).getTime() + entities.value.size + bump).toString(36).slice(5);
+                }
+
+                entities.value.set(id, new Entity({ ...savedData, id, friendly: false }));
+                loadedCount++;
+            });
+        }
+
+        if (editEntityID.value && !entities.value.has(editEntityID.value)) {
+            editEntityID.value = '';
+        }
+
+        updateRolls();
+        saveEntities();
+        resetTurn();
+
+        return { loadedCount, preservedFriendlies };
     };
 
     // for processing commands on a selected entity
@@ -442,7 +521,12 @@ export const useCommandStore = defineStore('command', () => {
             historyIndex.value = -1;
 
             // Split command by spaces, but keep quoted strings together
-            const commandArgs = command.value.match(/(?:[^\s"]+|"[^"]*")+/g).map(arg => arg.replace(/"/g, ''));
+            const rawMatches = command.value.match(/(?:[^\s"]+|"[^"]*")+/g);
+            if (!rawMatches || rawMatches.length === 0) {
+                command.value = '';
+                return;
+            }
+            const commandArgs = rawMatches.map(arg => arg.replace(/"/g, ''));
 
             switch (commandArgs[0].toLowerCase()) {
                 case "help":
@@ -553,105 +637,60 @@ export const useCommandStore = defineStore('command', () => {
                     }
 
                     break;
-                case "room":
-                    if (commandArgs[1] == "clear") {
-                        ai.clearRoom();
-                        localStorage.removeItem("room"); // remove from save too
-                        break; // reset and get out
-                    } else if (commandArgs[1] == "more") {
-                        room.enhance = room.enhance ? false : true;
-                        break;
-                    } else if (commandArgs[1] == "mission" || commandArgs[1] == "objective") {
-                        // set the mission / objective in the room
-                        if (room.enhance == true) {
-                            room.enhance = false; // reset
-                            room.in_depth.poi = "";
-                        }
 
-                        room.in_depth.objective = commandArgs[2];
+                case "save": {
+                    const saveName = commandArgs.slice(1).join(" ").trim();
+                    if (!saveName) {
+                        cyberlog.write('[warn] Usage: save "encounter name"');
+                    } else {
+                        saveStore.saveEncounter(saveName);
+                    }
+                    break;
+                }
 
-                        // set to true to refresh
-                        room.enhance = true;
+                case "load": {
+                    const loadName = commandArgs.slice(1).join(" ").trim();
+                    if (!loadName) {
+                        cyberlog.write('[warn] Usage: load "encounter name"');
+                    } else {
+                        saveStore.loadEncounter(loadName);
+                    }
+                    break;
+                }
 
-                        cyberlog.write(`room objective changed => ${room.in_depth.objective ? room.in_depth.objective : "No objective"}`);
-                        break;
-                    } else if (commandArgs[1] == "add") {
-                        if (!room.description) {
-                            cyberlog.write(`[warn] Can't follow up if there is no room.`);
-                        } else {
-                            const prevContext = [{ role: "assistant", content: room.description }]; // compile context
+                case "clear": {
+                    const clearAll = commandArgs[1]?.toLowerCase() === "all";
+                    let removed = 0;
 
-                            const promptText = `Add onto the previous description with instructions: "${commandArgs[2]}". Ensure that the new content blends seamlessly with the existing description, maintaining the same style and tone. Keep the description concise, brief, and to the point. No more than ${commandArgs[3] ? commandArgs[3] : "40"} words. Focus only on the key details provided and avoid repeating any information already included. Do not add extra background or unrelated content.`;
-
-                            ai.prompt(promptText, true, prevContext)
-                                .then((response) => {
-                                    const formattedDescription = `<p>${response.replace(/\n/g, '</p><p>')}</p>`;
-                                    const desc = room.description;
-                                    room.description = "";
-                                    room.description = desc + `<p>...</p>${formattedDescription}`;
-
-                                    // this code is just to force it to refresh
-                                    room.context += " ";
-                                    room.content = room.context.trim();
-                                });
-                        }
-                        break;
-                    } else if (commandArgs[1] == "navigate") {
-                        if (!room.name) {
-                            cyberlog.write(`[warn] Can't navigate if there is no current room.`);
-                        } else {
-                            const destination = commandArgs[2];
-                            if (!destination) {
-                                cyberlog.write(`[warn] Please specify a destination to navigate to.`);
-                            } else {
-                                const prevContext = [{ role: "assistant", content: room.description }];
-
-                                const promptText = `In our Cyberpunk Red campaign, the player is currently in "${room.name}" described as "${room.description}". They wish to navigate to "${destination}". Provide the new room's name and a brief context for this new location. Format your response exactly as follows:
-
-                                Room Name: [new room name]
-                                Context: [new context]
-
-                                The context should be concise, no more than one sentence.`;
-
-                                ai.prompt(promptText, true, prevContext)
-                                    .then((response) => {
-                                        // Parse the response
-                                        const roomNameMatch = response.match(/Room Name:\s*(.*)/i);
-                                        const contextMatch = response.match(/Context:\s*(.*)/i);
-
-                                        if (roomNameMatch && contextMatch) {
-                                            const newRoomName = roomNameMatch[1].trim();
-                                            const newRoomContext = contextMatch[1].trim();
-
-                                            ai.clearRoom();
-
-                                            room.name = newRoomName;
-                                            room.context = newRoomContext;
-                                            room.display = true;
-
-                                        } else {
-                                            cyberlog.write(`[warn] Failed to parse the new room information.`);
-                                        }
-                                    })
-                                    .catch((error) => {
-                                        console.error('Error during AI prompt:', error);
-                                        cyberlog.write(`[error] Failed to navigate to a new room.`);
-                                    });
+                    if (clearAll) {
+                        removed = entities.value.size;
+                        entities.value.clear();
+                    } else {
+                        for (const [k, entity] of Array.from(entities.value.entries())) {
+                            if (!entity.friendly) {
+                                entities.value.delete(k);
+                                removed++;
                             }
                         }
-                        break;
                     }
 
-                    const name = commandArgs[1];
-                    const context = commandArgs[2];
+                    if (editEntityID.value && !entities.value.has(editEntityID.value)) {
+                        editEntityID.value = '';
+                    }
+                    saveStore.activeSaveId = null;
+                    resetTurn();
 
-                    ai.clearRoom();
-
-                    room.name = name;
-                    room.context = context;
-                    room.display = true;
-
+                    if (clearAll) {
+                        cyberlog.write(removed > 0
+                            ? `Cleared all entities (${removed} removed)`
+                            : 'Board is already empty');
+                    } else {
+                        cyberlog.write(removed > 0
+                            ? `Cleared ${removed} ${removed === 1 ? 'hostile' : 'hostiles'} from the board`
+                            : 'No hostiles to clear');
+                    }
                     break;
+                }
 
                 default:
                     // by default, we assume they've selected an entity
@@ -674,14 +713,19 @@ export const useCommandStore = defineStore('command', () => {
     return {
         entities,
         command,
+        historyIndex,
         currentSuggestions,
         applySuggestion,
         navigateHistory,
+        resetHistoryIndex,
         quickrolls,
+        updateRolls,
         processCommand,
         quickSelect,
         editEntityID,
         saveEntities,
+        getHostileEntries,
+        replaceHostiles,
         sortedEntities,
         turnIndex,
         turnEntityId,

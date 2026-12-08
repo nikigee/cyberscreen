@@ -3,12 +3,13 @@
         <div class="justify-content-center">
             <div class="input-group pt-3 position-relative">
                 <input type="text" class="form-control command-input" placeholder="Enter command... (type 'help')"
-                    v-model="commandParser.command" @keyup.enter="processCommand" @keydown.tab.prevent="handleTab"
-                    @keydown.up.prevent="navigateHistory(-1)" @keydown.down.prevent="navigateHistory(1)" ref="cmdInput"
+                    v-model="commandParser.command" @input="handleInput" @keyup.enter="processCommand"
+                    @keydown.tab.prevent="handleTab" @keydown.up.prevent="handleArrow(-1)"
+                    @keydown.down.prevent="handleArrow(1)" @keydown.esc="dismissSuggestions" ref="cmdInput"
                     autocorrect="off" autocapitalize="none" spellcheck="false" autocomplete="off" />
                 <button class="btn btn-outline-primary" @click="processCommand">Run</button>
 
-                <div v-if="suggestions.length > 0"
+                <div v-if="!suggestionsDismissed && suggestions.length > 0"
                     class="suggestions-dropdown list-group list-group-flush position-absolute w-100 mt-1 shadow-sm">
                     <button type="button" class="list-group-item list-group-item-action py-1 px-2"
                         v-for="(suggestion, index) in suggestions" :key="index"
@@ -36,19 +37,33 @@ const cmdInput = ref(null);
 
 const suggestions = computed(() => commandParser.currentSuggestions);
 const selectedSuggestionIndex = ref(0);
+const suggestionsDismissed = ref(false);
 
 watch(suggestions, () => {
     selectedSuggestionIndex.value = 0;
 });
 
+watch(() => commandParser.command, () => {
+    suggestionsDismissed.value = false;
+});
+
+const handleInput = () => {
+    commandParser.resetHistoryIndex();
+    suggestionsDismissed.value = false;
+};
+
+const dismissSuggestions = () => {
+    suggestionsDismissed.value = true;
+};
+
 const handleTab = () => {
-    if (suggestions.value.length > 0) {
+    if (!suggestionsDismissed.value && suggestions.value.length > 0) {
         applySuggestion(suggestions.value[selectedSuggestionIndex.value]);
     }
 };
 
 const applySuggestion = (suggestion) => {
-    commandParser.applySuggestion(suggestion.text);
+    commandParser.applySuggestion(suggestion);
     cmdInput.value.focus();
 };
 
@@ -56,7 +71,12 @@ const processCommand = () => {
     commandParser.processCommand();
 };
 
-const navigateHistory = (dir) => {
+const handleArrow = (dir) => {
+    if (!suggestionsDismissed.value && suggestions.value.length > 0 && commandParser.historyIndex === -1) {
+        const len = suggestions.value.length;
+        selectedSuggestionIndex.value = (selectedSuggestionIndex.value + dir + len) % len;
+        return;
+    }
     commandParser.navigateHistory(dir);
 };
 </script>

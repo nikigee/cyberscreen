@@ -1,31 +1,13 @@
 <script setup>
-import { onMounted } from 'vue';
-
 import ActivityLog from '@/components/ActivityLog.vue';
 import CombatTracker from '@/components/CombatTracker.vue';
 import DiceRoller from '@/components/DiceRoller.vue';
-import Room from '@/components/Room.vue';
-
-import { useAIStore } from '@/stores/datafort'
 import CommandBar from '@/components/CommandBar.vue';
 import InitMenu from '@/components/InitMenu.vue';
 import EditEntity from '@/components/EditEntity.vue';
 import InitWheel from '@/components/InitWheel.vue';
-
-const room = useAIStore().room;
-
-// Function to retrieve the room object from localStorage if available
-function loadRoomFromLocalStorage() {
-    const storedRoom = JSON.parse(localStorage.getItem('room'));
-
-    if (storedRoom) {
-        // Parse the JSON string and assign it to room.value
-        Object.assign(room, storedRoom);
-    }
-}
-onMounted(() => {
-    loadRoomFromLocalStorage();
-});
+import SaveList from '@/components/SaveList.vue';
+import SaveMenu from '@/components/SaveMenu.vue';
 </script>
 
 <template>
@@ -33,10 +15,6 @@ onMounted(() => {
         <div class="row justify-content-center">
             <!-- For tracking enemies and party members in combat -->
             <div class="col-lg mb-3">
-                <!-- Auto generated room descriptions and references -->
-                <div class="mb-5" v-if="room.display">
-                    <Room />
-                </div>
                 <InitWheel />
                 <CombatTracker />
             </div>
@@ -44,6 +22,7 @@ onMounted(() => {
             <div class="col-lg-4">
                 <div class="sticky-lg-top">
                     <ActivityLog />
+                    <SaveList />
                     <div class="d-flex mt-2">
                         <button class="btn btn-outline-secondary" type="button" data-bs-toggle="dropdown"
                             aria-expanded="false"><i class="bi bi-three-dots-vertical"></i>
@@ -51,6 +30,8 @@ onMounted(() => {
                         <ul class="dropdown-menu">
                             <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#initmenu"><i
                                         class="bi bi-filter me-2"></i> Initiative</a></li>
+                            <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#savemenu"><i
+                                        class="bi bi-floppy me-2"></i> Saved Encounters</a></li>
                         </ul>
                     </div>
                     <DiceRoller class="mt-3" />
@@ -69,14 +50,14 @@ onMounted(() => {
                 </div>
             </div>
             <div class="text-primary watermark text-end">
-                <div>2083</div>
+                <div>2084</div>
                 <div>hades ฅ^•ﻌ•^ฅ</div>
             </div>
         </div>
         <CommandBar />
     </div>
     <InitMenu />
-    
+    <SaveMenu />
     <EditEntity />
 
 </template>
