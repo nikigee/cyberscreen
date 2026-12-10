@@ -105,7 +105,7 @@ export const useSaveStore = defineStore('saves', () => {
         } catch (error) {
             console.error('Error saving encounters to localStorage:', error);
             const { cyberlog } = useMagicDice();
-            cyberlog.write('[error] Failed to persist encounters to localStorage.');
+            cyberlog.write('[error] Failed to persist encounters to localStorage.', { kind: 'error' });
             return false;
         }
     }
@@ -134,7 +134,7 @@ export const useSaveStore = defineStore('saves', () => {
         const name = sanitizeName(rawName);
 
         if (!name) {
-            cyberlog.write('[warn] Usage: save "encounter name"');
+            cyberlog.write('[warn] Usage: save "encounter name"', { kind: 'warn' });
             return { ok: false, error: 'Encounter name cannot be empty.' };
         }
 
@@ -167,7 +167,7 @@ export const useSaveStore = defineStore('saves', () => {
         persist();
 
         const verb = updated ? 'Updated' : 'Saved';
-        cyberlog.write(`${verb} encounter "${savedEntry.name}" (${getSaveSummary(savedEntry)})`);
+        cyberlog.write(`${verb} encounter "${savedEntry.name}" (${getSaveSummary(savedEntry)})`, { kind: 'save' });
         return { ok: true, updated, save: savedEntry };
     }
 
@@ -189,7 +189,7 @@ export const useSaveStore = defineStore('saves', () => {
         activeSaveId.value = updatedSave.id;
         persist();
 
-        cyberlog.write(`Overwrote encounter "${updatedSave.name}" (${getSaveSummary(updatedSave)})`);
+        cyberlog.write(`Overwrote encounter "${updatedSave.name}" (${getSaveSummary(updatedSave)})`, { kind: 'save' });
         return { ok: true, save: updatedSave };
     }
 
@@ -202,7 +202,7 @@ export const useSaveStore = defineStore('saves', () => {
             : getSaveByName(nameOrId);
 
         if (!target) {
-            cyberlog.write(`[warn] No saved encounter found matching "${nameOrId}".`);
+            cyberlog.write(`[warn] No saved encounter found matching "${nameOrId}".`, { kind: 'warn' });
             return { ok: false, error: 'Encounter not found.' };
         }
 
@@ -214,7 +214,7 @@ export const useSaveStore = defineStore('saves', () => {
             details.push(`${preservedFriendlies} ${preservedFriendlies === 1 ? 'friendly' : 'friendlies'} preserved`);
         }
 
-        cyberlog.write(`Loaded encounter "${target.name}" (${details.join(', ')})`);
+        cyberlog.write(`Loaded encounter "${target.name}" (${details.join(', ')})`, { kind: 'save' });
         return { ok: true, save: target };
     }
 
@@ -243,7 +243,7 @@ export const useSaveStore = defineStore('saves', () => {
         persist();
 
         if (oldName !== newName) {
-            cyberlog.write(`Renamed encounter "${oldName}" -> "${newName}"`);
+            cyberlog.write(`Renamed encounter "${oldName}" -> "${newName}"`, { kind: 'save' });
         }
         return { ok: true };
     }
@@ -261,7 +261,7 @@ export const useSaveStore = defineStore('saves', () => {
         }
         persist();
 
-        cyberlog.write(`Deleted encounter "${removed.name}"`);
+        cyberlog.write(`Deleted encounter "${removed.name}"`, { kind: 'save' });
         return { ok: true };
     }
 
@@ -285,7 +285,7 @@ export const useSaveStore = defineStore('saves', () => {
         URL.revokeObjectURL(url);
 
         const count = saves.value.length;
-        cyberlog.write(`Exported ${count} ${count === 1 ? 'encounter' : 'encounters'} to JSON.`);
+        cyberlog.write(`Exported ${count} ${count === 1 ? 'encounter' : 'encounters'} to JSON.`, { kind: 'save' });
     }
 
     function importEncountersFromText(jsonText) {
@@ -356,7 +356,7 @@ export const useSaveStore = defineStore('saves', () => {
         if (updated > 0) summaryParts.push(`${updated} updated`);
         if (skipped > 0) summaryParts.push(`${skipped} skipped`);
 
-        cyberlog.write(`Imported encounters from JSON (${summaryParts.join(', ')}).`);
+        cyberlog.write(`Imported encounters from JSON (${summaryParts.join(', ')}).`, { kind: 'save' });
         return { ok: true, added, updated, skipped };
     }
 

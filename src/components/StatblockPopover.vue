@@ -743,7 +743,7 @@ import {
 
 const commandStore = useCommandStore();
 const statblockUi = useStatblockUiStore();
-const { roll, cyberlog } = useMagicDice();
+const { roll } = useMagicDice();
 const ai = useAIStore();
 
 const popoverRef = ref(null);
@@ -903,19 +903,17 @@ function sanitizeDiceFormula(raw) {
 function rollD20(label, mod, { updateInit = false } = {}) {
     if (!entity.value) return;
     const formula = buildD20Formula(mod);
-    cyberlog.write(`${entity.value.name} (${entity.value.id}) ${label}:`);
-    const result = roll(formula);
+    const result = roll(formula, {
+        entity: entity.value,
+        label,
+        kind: updateInit ? 'init' : 'roll',
+        detectCrit: !updateInit
+    });
     if (!result) return;
 
     const firstDie = result.verboseList?.[0];
-    const isCrit = firstDie === 20;
-    const isFumble = firstDie === 1;
-
-    if (isCrit) {
-        cyberlog.write(`// CRIT! Natural 20 (${entity.value.name})`);
-    } else if (isFumble) {
-        cyberlog.write(`// FUMBLE! Natural 1 (${entity.value.name})`);
-    }
+    const isCrit = !updateInit && firstDie === 20;
+    const isFumble = !updateInit && firstDie === 1;
 
     if (updateInit && Number.isFinite(result.total)) {
         entity.value.init.v = result.total;
@@ -938,8 +936,12 @@ function rollFormula(label, rawFormula) {
     const formula = sanitizeDiceFormula(rawFormula);
     if (!formula) return null;
 
-    cyberlog.write(`${entity.value.name} (${entity.value.id}) ${label}:`);
-    const result = roll(formula);
+    const result = roll(formula, {
+        entity: entity.value,
+        label,
+        kind: 'roll',
+        detectCrit: false
+    });
     if (!result) return null;
 
     statblockUi.recordRoll({

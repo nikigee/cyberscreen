@@ -29,8 +29,9 @@
 import CcModal from './ui/ccModal.vue';
 import { useCommandStore } from '@/stores/commandStore';
 import { useMagicDice } from '@/stores/mdStore';
+import { buildD20Formula } from '@/utils/statblock';
 
-const { roll, cyberlog } = useMagicDice();
+const { roll } = useMagicDice();
 
 const { entities, saveEntities } = useCommandStore();
 
@@ -49,10 +50,16 @@ function getFriendly(isFriendly) {
 }
 
 function rollInit(entity) {
-    cyberlog.write(`${entity.name} (${entity.id}) rolled initiative:`);
-    const rolledDice = roll(`d20 + ${entity.init.score}`, true);
+    const formula = buildD20Formula(entity.init.score);
+    const rolledDice = roll(formula, {
+        entity,
+        label: 'initiative',
+        kind: 'init'
+    });
 
-    entity.init.v = rolledDice.total;
+    if (rolledDice) {
+        entity.init.v = rolledDice.total;
+    }
 }
 
 function save() {

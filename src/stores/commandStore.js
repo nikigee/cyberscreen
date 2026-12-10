@@ -385,7 +385,14 @@ export const useCommandStore = defineStore('command', () => {
         if (!entity) return null;
         const preset = applyPresetToEntity(entity, presetId);
         if (preset) {
-            cyberlog.write(`${entity.name} (${entity.id}) statblock -> ${preset.label}`);
+            cyberlog.write(`${entity.name} (${entity.id}) statblock -> ${preset.label}`, {
+                kind: 'stat',
+                meta: {
+                    entityId: entity.id,
+                    entityName: entity.name,
+                    text: `preset → ${preset.label}`
+                }
+            });
             saveEntities();
         }
         return preset;
@@ -396,7 +403,14 @@ export const useCommandStore = defineStore('command', () => {
         if (!entity) return false;
         const ok = applyGeneratedStatblockToEntity(entity, aiData);
         if (ok) {
-            cyberlog.write(`${entity.name} (${entity.id}) statblock generated via AI (Tier ${entity.statblock.tier})`);
+            cyberlog.write(`${entity.name} (${entity.id}) statblock generated via AI (Tier ${entity.statblock.tier})`, {
+                kind: 'stat',
+                meta: {
+                    entityId: entity.id,
+                    entityName: entity.name,
+                    text: `AI generated · Tier ${entity.statblock.tier}`
+                }
+            });
             saveEntities();
         }
         return ok;
@@ -462,12 +476,24 @@ export const useCommandStore = defineStore('command', () => {
     // for processing commands on a selected entity
     const processSelectCommand = (commandArgs, selected) => {
         switch (commandArgs[1]) {
-            case "max": case "heal":
+            case "max": case "heal": {
                 // heal fully
+                const oldHP = selected.currentHP;
                 selected.currentHP = selected.maxHP;
 
-                cyberlog.write(`${selected.name} (${selected.id}) fully healed to ${selected.maxHP} hp`);
+                cyberlog.write(`${selected.name} (${selected.id}) fully healed: ${oldHP} -> ${selected.maxHP} (MAX)`, {
+                    kind: 'heal',
+                    meta: {
+                        entityId: selected.id,
+                        entityName: selected.name,
+                        oldHP,
+                        newHP: selected.maxHP,
+                        delta: selected.maxHP - oldHP,
+                        isMax: true
+                    }
+                });
                 break;
+            }
 
             case "friendly":
                 selected.friendly = !selected.friendly;
@@ -480,12 +506,26 @@ export const useCommandStore = defineStore('command', () => {
 
                         selected.notes = []; // clear notes
 
-                        cyberlog.write(`${selected.name} (${selected.id}) ${count} note(s) cleared`);
+                        cyberlog.write(`${selected.name} (${selected.id}) ${count} note(s) cleared`, {
+                            kind: 'note',
+                            meta: {
+                                entityId: selected.id,
+                                entityName: selected.name,
+                                text: `cleared ${count} note(s)`
+                            }
+                        });
                     } else {
                         let text = commandArgs.slice(2).join(" ");
                         selected.notes.push(text);
 
-                        cyberlog.write(`${selected.name} (${selected.id}) note => ${text}`);
+                        cyberlog.write(`${selected.name} (${selected.id}) note => ${text}`, {
+                            kind: 'note',
+                            meta: {
+                                entityId: selected.id,
+                                entityName: selected.name,
+                                text
+                            }
+                        });
                     }
                 }
 
@@ -525,14 +565,18 @@ export const useCommandStore = defineStore('command', () => {
 
                 break;
 
-            case "roll":
-                let text = commandArgs.slice(2).join(" ");
-
-                cyberlog.write(`${selected.name} (${selected.id}) rolls ${text}`);
-
-                roll(text);
-
+            case "roll": {
+                const text = commandArgs.slice(2).join(" ").trim();
+                if (text) {
+                    roll(text, {
+                        entity: selected,
+                        label: '',
+                        kind: 'roll',
+                        detectCrit: /^1?d20(?:\b|[+-]|\s|$)/i.test(text)
+                    });
+                }
                 break;
+            }
             case "init": case "initiative":
                 if (commandArgs[2]) {
                     const initScore = Number(commandArgs[2]);
@@ -556,43 +600,72 @@ export const useCommandStore = defineStore('command', () => {
                     const preset = findPresetByQuery(query);
                     if (!preset) {
                         const available = STATBLOCK_PRESETS.map(p => p.id).join(', ');
-                        cyberlog.write(`[warn] Unknown preset "${query}". Available: ${available}`);
+                        cyberlog.write(`[warn] Unknown preset "${query}". Available: ${available}`, { kind: 'warn' });
                     } else {
                         applyPresetToEntity(selected, preset.id);
-                        cyberlog.write(`${selected.name} (${selected.id}) statblock -> ${preset.label}`);
+                        cyberlog.write(`${selected.name} (${selected.id}) statblock -> ${preset.label}`, {
+                            kind: 'stat',
+                            meta: {
+                                entityId: selected.id,
+                                entityName: selected.name,
+                                text: `preset → ${preset.label}`
+                            }
+                        });
                     }
                 } else {
                     statblockUi.openForCommand(selected.id, { edit: true });
                 }
                 break;
-            default:
+            default: {
                 // add / remove hp
-
                 let value = Number(commandArgs[1]);
+                let diceFormula = '';
 
-                // dice roll support
-                if (/^-?(\d+)?d\d+([+-]\d+)?$/.test(commandArgs[1])) {
-                    const rolledDice = roll(commandArgs[1]);
-                    value = rolledDice.total;
-                }
-
-                if (isNaN(value)) {
-                    break;
-                }
-
-                if (commandArgs[2]) {
-                    if (Math.sign(value) === -1) {
-                        cyberlog.write(`${commandArgs[2]} dealt ${value * -1} damage to ${selected.name} (${selected.id})`);
-                    } else {
-                        cyberlog.write(`${commandArgs[2]} healed ${selected.name} (${selected.id}) by ${value} points`);
+                // dice roll support (handles -1d6+1 cleanly as negative of full expression)
+                if (/^-?(\d+)?d\d+([+-]\d+)?$/i.test(commandArgs[1])) {
+                    const isNegRoll = commandArgs[1].startsWith('-');
+                    const cleanExpr = isNegRoll ? commandArgs[1].slice(1) : commandArgs[1];
+                    const rolledDice = roll(cleanExpr, { silent: true });
+                    if (rolledDice) {
+                        value = isNegRoll ? -Math.abs(rolledDice.total) : rolledDice.total;
+                        diceFormula = rolledDice.dice;
                     }
                 }
 
-                cyberlog.write(`${selected.name} (${selected.id}) hp: ${selected.currentHP} -> ${selected.currentHP + value} (${value})`);
+                if (isNaN(value) || value === 0) {
+                    break;
+                }
 
+                const oldHP = selected.currentHP;
+                const newHP = oldHP + value;
+                selected.currentHP = newHP;
 
-                selected.currentHP += value;
+                const isDamage = value < 0;
+                const actor = commandArgs[2] || '';
+                const neutralized = isDamage && oldHP > 0 && newHP <= 0;
+                const deltaStr = isDamage ? `${value}` : `+${value}`;
+                const dicePart = diceFormula ? ` (${diceFormula})` : '';
+                const actorPrefix = actor ? `${actor} -> ` : '';
+                const downSuffix = neutralized ? ' [NEUTRALIZED]' : '';
+
+                cyberlog.write(
+                    `${actorPrefix}${selected.name} (${selected.id}) ${deltaStr}${dicePart} · HP ${oldHP} -> ${newHP}${downSuffix}`,
+                    {
+                        kind: isDamage ? 'dmg' : 'heal',
+                        meta: {
+                            entityId: selected.id,
+                            entityName: selected.name,
+                            actor,
+                            delta: value,
+                            dice: diceFormula || null,
+                            oldHP,
+                            newHP,
+                            neutralized
+                        }
+                    }
+                );
                 break;
+            }
         }
     }
 
@@ -629,18 +702,18 @@ export const useCommandStore = defineStore('command', () => {
 
             switch (commandArgs[0].toLowerCase()) {
                 case "help":
-                    cyberlog.write("=== Available Commands ===");
+                    cyberlog.write("=== Available Commands ===", { kind: 'sys' });
                     Object.entries(COMMAND_DEFS).forEach(([key, val]) => {
                         if (!val.alias) {
                             let msg = `- ${key}: ${val.desc}`;
                             if (val.sub) {
                                 msg += ` (Subcommands: ${Object.keys(val.sub).join(', ')})`;
                             }
-                            cyberlog.write(msg);
+                            cyberlog.write(msg, { kind: 'sys' });
                         }
                     });
-                    cyberlog.write("=== Entity Commands (usage: [id] [command]) ===");
-                    cyberlog.write(Object.entries(ENTITY_CMDS).filter(([k, v]) => !v.alias).map(([k, v]) => k).join(", "));
+                    cyberlog.write("=== Entity Commands (usage: [id] [command]) ===", { kind: 'sys' });
+                    cyberlog.write(Object.entries(ENTITY_CMDS).filter(([k, v]) => !v.alias).map(([k, v]) => k).join(", "), { kind: 'sys' });
                     break;
                 case "entity": case "enemy": case "en":
                     switch (commandArgs[1]) {
@@ -677,11 +750,14 @@ export const useCommandStore = defineStore('command', () => {
                             break;
                     }
                     break;
-                case "roll":
-                    commandArgs[0] = "" // remove the roll part
-
-                    roll(commandArgs.join(" ").trim());
+                case "roll": {
+                    commandArgs[0] = ""; // remove the roll part
+                    const expr = commandArgs.join(" ").trim();
+                    if (expr) {
+                        roll(expr, { detectCrit: /^1?d20(?:\b|[+-]|\s|$)/i.test(expr) });
+                    }
                     break;
+                }
                 case "log":
                     switch (commandArgs[1]) {
                         case "clear":
@@ -707,13 +783,13 @@ export const useCommandStore = defineStore('command', () => {
                             a.click();
                             document.body.removeChild(a);
                             URL.revokeObjectURL(url);
-                            cyberlog.write("Exported log to .log file");
+                            cyberlog.write("Exported log to .log file", { kind: 'sys' });
                             break;
                         }
                         default:
                             commandArgs[0] = "";
 
-                            cyberlog.write("[LOG] " + commandArgs.join(" ").trim());
+                            cyberlog.write("[LOG] " + commandArgs.join(" ").trim(), { kind: 'log' });
 
                             break;
                     }
@@ -735,7 +811,8 @@ export const useCommandStore = defineStore('command', () => {
 
                             ai.prompt(commandArgs[2], smart)
                                 .then((r) => {
-                                    cyberlog.write(`[AI] ${r}`);
+                                    const isErr = typeof r === 'string' && /^\[error\]/i.test(r);
+                                    cyberlog.write(isErr ? r : `[AI] ${r}`, { kind: isErr ? 'error' : 'ai' });
                                 });
 
                             break;
@@ -749,7 +826,7 @@ export const useCommandStore = defineStore('command', () => {
                 case "save": {
                     const saveName = commandArgs.slice(1).join(" ").trim();
                     if (!saveName) {
-                        cyberlog.write('[warn] Usage: save "encounter name"');
+                        cyberlog.write('[warn] Usage: save "encounter name"', { kind: 'warn' });
                     } else {
                         saveStore.saveEncounter(saveName);
                     }
@@ -759,7 +836,7 @@ export const useCommandStore = defineStore('command', () => {
                 case "load": {
                     const loadName = commandArgs.slice(1).join(" ").trim();
                     if (!loadName) {
-                        cyberlog.write('[warn] Usage: load "encounter name"');
+                        cyberlog.write('[warn] Usage: load "encounter name"', { kind: 'warn' });
                     } else {
                         saveStore.loadEncounter(loadName);
                     }
@@ -794,11 +871,11 @@ export const useCommandStore = defineStore('command', () => {
                     if (clearAll) {
                         cyberlog.write(removed > 0
                             ? `Cleared all entities (${removed} removed)`
-                            : 'Board is already empty');
+                            : 'Board is already empty', { kind: 'sys' });
                     } else {
                         cyberlog.write(removed > 0
                             ? `Cleared ${removed} ${removed === 1 ? 'hostile' : 'hostiles'} from the board`
-                            : 'No hostiles to clear');
+                            : 'No hostiles to clear', { kind: 'sys' });
                     }
                     break;
                 }
