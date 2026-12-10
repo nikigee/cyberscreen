@@ -1,15 +1,32 @@
 import { ref } from 'vue';
 import { defineStore } from 'pinia';
 
+const FALLBACK_STATBLOCK_PROMPT = `You generate concise, balanced D&D 5e statblocks for a cyberpunk tabletop RPG campaign.
+Respond with ONLY a valid JSON object (no markdown fences, no commentary) using these fields:
+name (string), maxHP (integer), ac (integer), acNote (string), hpFormula (string), sizeType (string), cr (string), prof (integer), speed (string), abilities ({ str, dex, con, int, wis, cha }), saveProfs (string[]), skills ([{ name, bonus }]), senses (string), resistances (string), languages (string), traits ([{ name, desc }]), actions ([{ name, type, toHit (int|null), range, damage (dice formula), damageType, desc }]).`;
+
+function extractJsonObject(rawText) {
+    const trimmed = String(rawText || '').trim();
+    const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    const candidate = fenceMatch ? fenceMatch[1].trim() : trimmed;
+    const firstBrace = candidate.indexOf('{');
+    const lastBrace = candidate.lastIndexOf('}');
+    if (firstBrace === -1 || lastBrace === -1 || lastBrace <= firstBrace) {
+        throw new Error('AI response did not include valid JSON.');
+    }
+    return JSON.parse(candidate.slice(firstBrace, lastBrace + 1));
+}
+
 export const useAIStore = defineStore('ai', () => {
-    // AI related state and methods
-    const apiBaseUrl = import.meta.env.VITE_API_URL;
+    const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:3000';
     const thinking = ref(false);
+
+    const getBaseUrl = () => String(apiBaseUrl).replace(/\/+$/, '');
 
     const prompt = async (userPrompt, smart = false, context = []) => {
         try {
             thinking.value = true;
-            const response = await fetch(`${apiBaseUrl}/api/prompt/`, {
+            const response = await fetch(`${getBaseUrl()}/api/prompt/`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -22,20 +39,89 @@ export const useAIStore = defineStore('ai', () => {
             }
 
             const data = await response.json();
-            thinking.value = false;
             return data.content;
         } catch (error) {
             console.error('Error during API call:', error);
-            thinking.value = false;
             return `[error] Failed to communicate with the datafort.`;
+        } finally {
+            thinking.value = false;
         }
     };
 
+    const generateStatblock = async (description, currentEntity = null) => {
+        const cleaned = String(description || '').trim();
+        if (!cleaned) {
+            return { ok: false, error: 'Enter a brief description first.' };
+        }
+
+        const entitySummary = currentEntity
+            ? {
+                name: currentEntity.name,
+                maxHP: currentEntity.maxHP,
+                ac: currentEntity.ac
+            }
+            : null;
+
+        thinking.value = true;
+        try {
+            const base = getBaseUrl();
+            const response = await fetch(`${base}/api/statblock`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ description: cleaned, currentEntity: entitySummary })
+            });
+
+            if (response.status === 404) {
+                // Fallback for older deployed hades-datafort instances with only /api/prompt/
+                const fallbackResp = await fetch(`${base}/api/prompt/`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        prompt: `Generate a cyberpunk D&D 5e statblock for: ${cleaned}`,
+                        context: [{ role: 'system', content: FALLBACK_STATBLOCK_PROMPT }]
+                    })
+                });
+                if (!fallbackResp.ok) {
+                    throw new Error(`Datafort returned HTTP ${fallbackResp.status}`);
+                }
+                const fallbackData = await fallbackResp.json();
+                const parsed = extractJsonObject(fallbackData.content);
+                return { ok: true, data: parsed };
+            }
+
+            if (!response.ok) {
+                let errMsg = `Datafort returned HTTP ${response.status}`;
+                try {
+                    const errBody = await response.json();
+                    if (errBody?.error) errMsg = errBody.error;
+                } catch {
+                    // ignore non-json error body
+                }
+                return { ok: false, error: errMsg };
+            }
+
+            const payload = await response.json();
+            const statData = payload?.statblock || payload;
+            if (!statData || typeof statData !== 'object') {
+                return { ok: false, error: 'Unexpected response format from datafort.' };
+            }
+
+            return { ok: true, data: statData };
+        } catch (error) {
+            console.error('Error generating statblock:', error);
+            return {
+                ok: false,
+                error: 'Could not reach hades-datafort. Is the backend server running?'
+            };
+        } finally {
+            thinking.value = false;
+        }
+    };
 
     return {
-        // AI
         apiBaseUrl,
         thinking,
-        prompt
+        prompt,
+        generateStatblock
     };
 });

@@ -23,7 +23,7 @@
                 </div>
                 <div class="mb-3">
                     <label for="initScore" class="form-label">Initiative Modifier</label>
-                    <input id="initScore" v-model.number="form.init.score" class="form-control" type="number" min="0" />
+                    <input id="initScore" v-model.number="form.init.score" class="form-control" type="number" />
                 </div>
                 <div class="row">
                     <div class="col mb-3">
@@ -40,11 +40,15 @@
                     <input id="friendly" v-model="form.friendly" class="form-check-input" type="checkbox" />
                 </div>
             </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-outline-primary" @click="cancel" data-bs-dismiss="modal"><i
-                        class="bi bi-x me-1"></i> Cancel</button>
-                <button type="submit" class="btn btn-outline-primary" data-bs-dismiss="modal" @click="save"><i
-                        class="bi bi-floppy me-1"></i> Save</button>
+            <div class="modal-footer d-flex justify-content-between">
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal"
+                    @click="openStatblock"><i class="bi bi-person-vcard me-1"></i> Statblock</button>
+                <div class="d-flex gap-2">
+                    <button type="button" class="btn btn-outline-primary" @click="cancel" data-bs-dismiss="modal"><i
+                            class="bi bi-x me-1"></i> Cancel</button>
+                    <button type="submit" class="btn btn-outline-primary" data-bs-dismiss="modal" @click="save"><i
+                            class="bi bi-floppy me-1"></i> Save</button>
+                </div>
             </div>
         </form>
         <div class="modal-body" v-else>
@@ -54,23 +58,42 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue';
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useCommandStore } from '@/stores/commandStore';
+import { useStatblockUiStore } from '@/stores/statblockUiStore';
+import { abilityMod } from '@/utils/statblock';
 import CcModal from './ui/ccModal.vue';
 import { storeToRefs } from 'pinia';
 
 const store = useCommandStore();
+const statblockUi = useStatblockUiStore();
 const { editEntityID } = storeToRefs(store);
 
 // Create a reactive copy of the entity for editing
 const form = ref({});
 
-watch(editEntityID, () => {
+function loadEntityIntoForm() {
     if (editEntityID.value) {
         const entity = store.entities.get(editEntityID.value);
         form.value = deepCopy(entity);
     }
-})
+}
+
+watch(editEntityID, loadEntityIntoForm);
+
+onMounted(() => {
+    const modalEl = document.getElementById('entityEdit');
+    if (modalEl) {
+        modalEl.addEventListener('show.bs.modal', loadEntityIntoForm);
+    }
+});
+
+onUnmounted(() => {
+    const modalEl = document.getElementById('entityEdit');
+    if (modalEl) {
+        modalEl.removeEventListener('show.bs.modal', loadEntityIntoForm);
+    }
+});
 
 // Deep copy utility
 function deepCopy(obj) {
@@ -91,12 +114,21 @@ const invString = computed({
 });
 
 function save() {
-    store.entities.set(editEntityID.value, deepCopy(form.value));
-    store.saveEntities();
+    const payload = deepCopy(form.value);
+    if (payload.init) {
+        const dexMod = abilityMod(payload.statblock?.abilities?.dex ?? 10);
+        payload.init.manual = Number(payload.init.score) !== dexMod;
+    }
+    store.updateEntityFromForm(editEntityID.value, payload);
+}
+
+function openStatblock() {
+    if (editEntityID.value) {
+        statblockUi.openForCommand(editEntityID.value, { edit: true });
+    }
 }
 
 function cancel() {
-    const entity = store.entities.get(editEntityID.value);
-    form.value = deepCopy(entity);
+    loadEntityIntoForm();
 }
 </script>

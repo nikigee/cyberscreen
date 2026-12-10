@@ -8,6 +8,7 @@ import EditEntity from '@/components/EditEntity.vue';
 import InitWheel from '@/components/InitWheel.vue';
 import SaveList from '@/components/SaveList.vue';
 import SaveMenu from '@/components/SaveMenu.vue';
+import StatblockPopover from '@/components/StatblockPopover.vue';
 </script>
 
 <template>
@@ -59,6 +60,7 @@ import SaveMenu from '@/components/SaveMenu.vue';
     <InitMenu />
     <SaveMenu />
     <EditEntity />
+    <StatblockPopover />
 
 </template>
 

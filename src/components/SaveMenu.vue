@@ -128,7 +128,8 @@
                                         </div>
                                         <div class="text-muted font-monospace">
                                             HP {{ entity.currentHP }}/{{ entity.maxHP }} · AC {{ entity.ac }} · Init
-                                            {{ formatInitScore(entity.init?.score) }}
+                                            {{ formatInitScore(entity.init?.score) }}<span
+                                                v-if="entity.statblock?.cr"> · CR {{ entity.statblock.cr }}</span>
                                         </div>
                                     </div>
                                     <div v-if="entity.inv && entity.inv.length > 0" class="text-muted ps-3">

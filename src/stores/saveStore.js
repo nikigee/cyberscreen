@@ -2,6 +2,7 @@ import { ref } from 'vue';
 import { defineStore } from 'pinia';
 import { useCommandStore } from '@/stores/commandStore';
 import { useMagicDice } from '@/stores/mdStore';
+import { abilityMod, normalizeStatblock } from '@/utils/statblock';
 
 const STORAGE_KEY = 'saved_encounters';
 
@@ -43,8 +44,14 @@ function normalizeEntities(rawEntities) {
         const maxHP = Number.isFinite(Number(data.maxHP)) ? Number(data.maxHP) : 30;
         const currentHP = Number.isFinite(Number(data.currentHP)) ? Number(data.currentHP) : maxHP;
         const ac = Number.isFinite(Number(data.ac)) ? Number(data.ac) : 10;
-        const initV = Number.isFinite(Number(data.init?.v)) ? Number(data.init.v) : 0;
-        const initScore = Number.isFinite(Number(data.init?.score)) ? Number(data.init.score) : 0;
+        const statblock = normalizeStatblock(data.statblock);
+        const dexMod = abilityMod(statblock.abilities.dex);
+        const hasInit = data.init && typeof data.init === 'object';
+        const initV = hasInit && Number.isFinite(Number(data.init.v)) ? Number(data.init.v) : 0;
+        const initScore = hasInit && Number.isFinite(Number(data.init.score)) ? Number(data.init.score) : dexMod;
+        const initManual = hasInit && typeof data.init.manual === 'boolean'
+            ? data.init.manual
+            : (hasInit && !data.statblock && initScore !== dexMod);
 
         normalized.push([
             entityId,
@@ -56,8 +63,9 @@ function normalizeEntities(rawEntities) {
                 ac,
                 notes: Array.isArray(data.notes) ? data.notes.map(String) : [],
                 inv: Array.isArray(data.inv) ? data.inv.map(String) : [],
-                init: { v: initV, score: initScore },
-                friendly: false
+                init: { v: initV, score: initScore, manual: initManual },
+                friendly: false,
+                statblock
             }
         ]);
     });

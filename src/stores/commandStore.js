@@ -3,6 +3,17 @@ import { defineStore } from 'pinia';
 import { useAIStore } from '@/stores/datafort';
 import { useMagicDice } from './mdStore';
 import { useSaveStore } from '@/stores/saveStore';
+import { useStatblockUiStore } from '@/stores/statblockUiStore';
+import {
+    abilityMod,
+    createDefaultStatblock,
+    normalizeStatblock,
+    applyPresetToEntity,
+    applyGeneratedStatblockToEntity,
+    findPresetByQuery,
+    syncDexToInit,
+    STATBLOCK_PRESETS
+} from '@/utils/statblock';
 import * as bootstrap from 'bootstrap'; // Import Bootstrap JS
 
 const COMMAND_DEFS = {
@@ -56,13 +67,17 @@ const ENTITY_CMDS = {
     roll: { desc: 'Roll dice: roll "dice"' },
     init: { desc: 'Set initiative: init [score]' },
     initiative: { alias: 'init' },
-    edit: { desc: 'Open edit modal' }
+    edit: { desc: 'Open edit modal' },
+    stats: { desc: 'Open statblock or apply preset: stats [preset]' },
+    statblock: { alias: 'stats' },
+    sb: { alias: 'stats' }
 };
 
 export const useCommandStore = defineStore('command', () => {
     const ai = useAIStore();
     const { md, cyberlog, roll } = useMagicDice();
     const saveStore = useSaveStore();
+    const statblockUi = useStatblockUiStore();
 
     class Entity {
         constructor(props = {}) {
@@ -73,7 +88,17 @@ export const useCommandStore = defineStore('command', () => {
             this.ac = Number(props.ac ?? 10);
             this.notes = Array.isArray(props.notes) ? props.notes : [];
             this.inv = Array.isArray(props.inv) ? props.inv : [];
-            this.init = props.init || { v: 0, score: 0 };
+            this.statblock = normalizeStatblock(props.statblock);
+
+            const dexMod = abilityMod(this.statblock.abilities.dex);
+            const hasInit = props.init && typeof props.init === 'object';
+            const initV = hasInit && Number.isFinite(Number(props.init.v)) ? Number(props.init.v) : 0;
+            const initScore = hasInit && Number.isFinite(Number(props.init.score)) ? Number(props.init.score) : dexMod;
+            const initManual = hasInit && typeof props.init.manual === 'boolean'
+                ? props.init.manual
+                : (hasInit && !props.statblock && initScore !== dexMod);
+
+            this.init = { v: initV, score: initScore, manual: initManual };
             this.friendly = !!props.friendly;
         }
     }
@@ -226,6 +251,19 @@ export const useCommandStore = defineStore('command', () => {
                     }
                 });
             }
+
+            if (isEntitySelection && tokens.length === 3 && ['stats', 'statblock', 'sb'].includes(tokens[1].toLowerCase())) {
+                STATBLOCK_PRESETS.forEach((preset) => {
+                    if (
+                        !lastToken ||
+                        preset.id.startsWith(lastToken) ||
+                        preset.shortLabel.toLowerCase().startsWith(lastToken) ||
+                        preset.aliases.some(a => a.startsWith(lastToken))
+                    ) {
+                        suggestions.push({ text: preset.id, description: preset.label });
+                    }
+                });
+            }
         }
         return suggestions;
     });
@@ -312,23 +350,62 @@ export const useCommandStore = defineStore('command', () => {
 
     const addEntity = (name = "Entity", hp = 30, ac = 10) => {
         const id = genID();
+        const statblock = createDefaultStatblock();
+        const parsedHP = (hp !== undefined && hp !== '' && Number.isFinite(Number(hp))) ? Number(hp) : 30;
+        const parsedAC = (ac !== undefined && ac !== '' && Number.isFinite(Number(ac))) ? Number(ac) : 10;
 
         const data = {
             id: id,
-            name: name,
-            maxHP: Number(hp),
-            currentHP: Number(hp),
-            ac: ac,
+            name: name || 'Entity',
+            maxHP: parsedHP,
+            currentHP: parsedHP,
+            ac: parsedAC,
             notes: [],
             inv: [],
             init: {
                 v: 0,
-                score: 0
+                score: abilityMod(statblock.abilities.dex),
+                manual: false
             },
-            friendly: false
+            friendly: false,
+            statblock
         };
 
         entities.value.set(id, new Entity(data));
+    };
+
+    const syncEntityDexInit = (entity) => {
+        if (!entity) return;
+        syncDexToInit(entity);
+        saveEntities();
+    };
+
+    const applyEntityPreset = (entityId, presetId) => {
+        const entity = entities.value.get(entityId);
+        if (!entity) return null;
+        const preset = applyPresetToEntity(entity, presetId);
+        if (preset) {
+            cyberlog.write(`${entity.name} (${entity.id}) statblock -> ${preset.label}`);
+            saveEntities();
+        }
+        return preset;
+    };
+
+    const applyGeneratedStatblock = (entityId, aiData) => {
+        const entity = entities.value.get(entityId);
+        if (!entity) return false;
+        const ok = applyGeneratedStatblockToEntity(entity, aiData);
+        if (ok) {
+            cyberlog.write(`${entity.name} (${entity.id}) statblock generated via AI (CR ${entity.statblock.cr})`);
+            saveEntities();
+        }
+        return ok;
+    };
+
+    const updateEntityFromForm = (entityId, formObj) => {
+        if (!entityId || !formObj) return;
+        entities.value.set(entityId, new Entity({ ...formObj, id: entityId }));
+        saveEntities();
     };
 
     const saveEntities = () => {
@@ -370,6 +447,9 @@ export const useCommandStore = defineStore('command', () => {
 
         if (editEntityID.value && !entities.value.has(editEntityID.value)) {
             editEntityID.value = '';
+        }
+        if (statblockUi.activeEntityId && !entities.value.has(statblockUi.activeEntityId)) {
+            statblockUi.close();
         }
 
         updateRolls();
@@ -433,11 +513,14 @@ export const useCommandStore = defineStore('command', () => {
                     let copy = JSON.parse(JSON.stringify(selected));
                     copy.id = genID(); // set new id
 
-                    entities.value.set(copy.id, copy);
+                    entities.value.set(copy.id, new Entity(copy));
                 }
 
                 break;
             case "remove": case "delete": case "rm":
+                if (statblockUi.activeEntityId === selected.id) {
+                    statblockUi.close();
+                }
                 entities.value.delete(selected.id);
 
                 break;
@@ -455,6 +538,7 @@ export const useCommandStore = defineStore('command', () => {
                     const initScore = Number(commandArgs[2]);
                     if (!isNaN(initScore)) {
                         selected.init.score = initScore;
+                        selected.init.manual = initScore !== abilityMod(selected.statblock?.abilities?.dex ?? 10);
                     }
                 }
                 break;
@@ -465,6 +549,21 @@ export const useCommandStore = defineStore('command', () => {
                 const modal = new bootstrap.Modal("#entityEdit");
                 modal.show();
 
+                break;
+            case "stats": case "statblock": case "sb":
+                if (commandArgs[2]) {
+                    const query = commandArgs.slice(2).join(" ");
+                    const preset = findPresetByQuery(query);
+                    if (!preset) {
+                        const available = STATBLOCK_PRESETS.map(p => p.id).join(', ');
+                        cyberlog.write(`[warn] Unknown preset "${query}". Available: ${available}`);
+                    } else {
+                        applyPresetToEntity(selected, preset.id);
+                        cyberlog.write(`${selected.name} (${selected.id}) statblock -> ${preset.label}`);
+                    }
+                } else {
+                    statblockUi.openForCommand(selected.id, { edit: true });
+                }
                 break;
             default:
                 // add / remove hp
@@ -553,18 +652,27 @@ export const useCommandStore = defineStore('command', () => {
                             } else {
                                 addEntity(commandArgs[2], commandArgs[3], commandArgs[4]);
                             }
+                            break;
                         case "remove":
                             if (commandArgs[2] !== "") {
                                 if (commandArgs[2] === "all") {
                                     entities.value.forEach((v, k) => {
                                         // remove every non-friendly entity
-                                        if (v.friendly == false)
+                                        if (v.friendly == false) {
+                                            if (statblockUi.activeEntityId === k) {
+                                                statblockUi.close();
+                                            }
                                             entities.value.delete(k);
+                                        }
                                     });
                                 } else {
+                                    if (statblockUi.activeEntityId === commandArgs[2]) {
+                                        statblockUi.close();
+                                    }
                                     entities.value.delete(commandArgs[2]);
                                 }
                             }
+                            break;
                         default:
                             break;
                     }
@@ -677,6 +785,9 @@ export const useCommandStore = defineStore('command', () => {
                     if (editEntityID.value && !entities.value.has(editEntityID.value)) {
                         editEntityID.value = '';
                     }
+                    if (statblockUi.activeEntityId && !entities.value.has(statblockUi.activeEntityId)) {
+                        statblockUi.close();
+                    }
                     saveStore.activeSaveId = null;
                     resetTurn();
 
@@ -724,6 +835,10 @@ export const useCommandStore = defineStore('command', () => {
         quickSelect,
         editEntityID,
         saveEntities,
+        syncEntityDexInit,
+        applyEntityPreset,
+        applyGeneratedStatblock,
+        updateEntityFromForm,
         getHostileEntries,
         replaceHostiles,
         sortedEntities,
