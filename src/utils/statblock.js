@@ -38,12 +38,17 @@ export const SKILLS_5E = {
     Survival: 'wis'
 };
 
-export const CR_OPTIONS = [
-    '0', '1/8', '1/4', '1/2',
-    '1', '2', '3', '4', '5', '6', '7', '8', '9', '10',
-    '11', '12', '13', '14', '15', '16', '17', '18', '19', '20',
-    '21', '22', '23', '24', '25', '26', '27', '28', '29', '30'
-];
+export const TIER_OPTIONS = ['E', 'D', 'C', 'B', 'A', 'AA', 'S'];
+
+const TIER_PROF_MAP = {
+    E: 2,
+    D: 2,
+    C: 2,
+    B: 3,
+    A: 3,
+    AA: 4,
+    S: 6
+};
 
 let uidCounter = 0;
 
@@ -63,19 +68,9 @@ export function abilityMod(score) {
     return Math.floor((n - 10) / 2);
 }
 
-export function crToProf(cr) {
-    if (cr === null || cr === undefined || cr === '') return 2;
-    const str = String(cr).trim();
-    if (str === '1/8' || str === '1/4' || str === '1/2') return 2;
-    const num = Number(str);
-    if (!Number.isFinite(num) || num <= 4) return 2;
-    if (num <= 8) return 3;
-    if (num <= 12) return 4;
-    if (num <= 16) return 5;
-    if (num <= 20) return 6;
-    if (num <= 24) return 7;
-    if (num <= 28) return 8;
-    return 9;
+export function tierToProf(tier) {
+    const key = String(tier || '').trim().toUpperCase();
+    return TIER_PROF_MAP[key] ?? 2;
 }
 
 export function formatSigned(num) {
@@ -116,94 +111,136 @@ export function getPassivePerception(statblock) {
 
 export const WEAPON_PRESETS = [
     {
-        key: 'pistol',
-        label: 'Pistol',
-        name: 'Semi-Auto Pistol',
+        key: 'light_autopistol',
+        label: 'Lt Pistol',
+        name: 'Light Autopistol',
         type: 'Ranged Weapon Attack',
         ability: 'dex',
-        baseDice: '1d10',
+        noDamageMod: true,
+        baseDice: '1d6+1',
         damageType: 'piercing',
         range: '40/120 ft.',
-        desc: 'Reload (15 shots).'
+        desc: ''
     },
     {
-        key: 'smg',
-        label: 'SMG',
-        name: 'Submachine Gun',
+        key: 'medium_autopistol',
+        label: 'Med Pistol',
+        name: 'Medium Autopistol',
         type: 'Ranged Weapon Attack',
         ability: 'dex',
-        baseDice: '2d4',
+        noDamageMod: true,
+        baseDice: '2d6+1',
+        damageType: 'piercing',
+        range: '40/120 ft.',
+        desc: ''
+    },
+    {
+        key: 'heavy_autopistol',
+        label: 'Hvy Pistol',
+        name: 'Heavy Autopistol',
+        type: 'Ranged Weapon Attack',
+        ability: 'dex',
+        noDamageMod: true,
+        baseDice: '3d6',
+        damageType: 'piercing',
+        range: '40/120 ft.',
+        desc: ''
+    },
+    {
+        key: 'very_heavy_autopistol',
+        label: 'VH Pistol',
+        name: 'Very Heavy Autopistol',
+        type: 'Ranged Weapon Attack',
+        ability: 'dex',
+        noDamageMod: true,
+        baseDice: '4d6+1',
         damageType: 'piercing',
         range: '30/90 ft.',
-        descTemplate: 'Burst Fire (10-ft cube, DC {dc} DEX save or take weapon damage).'
+        desc: ''
+    },
+    {
+        key: 'light_smg',
+        label: 'Lt SMG',
+        name: 'Light SMG',
+        type: 'Ranged Weapon Attack',
+        ability: 'dex',
+        noDamageMod: true,
+        baseDice: '2d6+1',
+        damageType: 'piercing',
+        range: '30/90 ft.',
+        desc: ''
+    },
+    {
+        key: 'medium_smg',
+        label: 'Med SMG',
+        name: 'Medium SMG',
+        type: 'Ranged Weapon Attack',
+        ability: 'dex',
+        noDamageMod: true,
+        baseDice: '2d6+3',
+        damageType: 'piercing',
+        range: '30/90 ft.',
+        desc: ''
+    },
+    {
+        key: 'heavy_smg',
+        label: 'Hvy SMG',
+        name: 'Heavy SMG',
+        type: 'Ranged Weapon Attack',
+        ability: 'dex',
+        noDamageMod: true,
+        baseDice: '4d6+1',
+        damageType: 'piercing',
+        range: '30/90 ft.',
+        desc: ''
+    },
+    {
+        key: 'assault_rifle',
+        label: 'Assault Rifle',
+        name: 'Assault Rifle',
+        type: 'Ranged Weapon Attack',
+        ability: 'dex',
+        noDamageMod: true,
+        baseDice: '6d6+2',
+        damageType: 'piercing',
+        range: '80/240 ft.',
+        desc: ''
     },
     {
         key: 'shotgun',
         label: 'Shotgun',
-        name: 'Pump Shotgun',
+        name: 'Shotgun',
         type: 'Ranged Weapon Attack',
         ability: 'dex',
-        baseDice: '2d8',
+        noDamageMod: true,
+        baseDice: '4d6',
         damageType: 'piercing',
         range: '20/60 ft.',
-        desc: 'Reload (6 shots).'
+        desc: ''
     },
     {
-        key: 'rifle',
-        label: 'Rifle',
-        name: 'Assault Rifle',
+        key: 'heavy_weapon',
+        label: 'Heavy Wpn',
+        name: 'Heavy Weapon',
         type: 'Ranged Weapon Attack',
         ability: 'dex',
-        baseDice: '2d6',
+        noDamageMod: true,
+        baseDice: '4d10',
         damageType: 'piercing',
         range: '80/240 ft.',
-        descTemplate: 'Burst Fire (DC {dc} DEX); Reload (30 shots).'
+        desc: 'Heavy, Two-Handed.'
     },
     {
-        key: 'sniper',
-        label: 'Sniper',
-        name: 'Sniper Rifle',
-        type: 'Ranged Weapon Attack',
-        ability: 'dex',
-        baseDice: '2d10',
-        damageType: 'piercing',
-        range: '150/600 ft.',
-        desc: 'Heavy, Two-Handed, Reload (5 shots).'
-    },
-    {
-        key: 'monoblade',
-        label: 'Monoblade',
-        name: 'Monoblade',
+        key: 'monoknife',
+        label: 'Monoknife',
+        name: 'Monoknife',
         type: 'Melee Weapon Attack',
         ability: 'finesse',
-        baseDice: '1d8',
+        noDamageMod: false,
+        baseDice: '2d4',
         damageType: 'slashing',
         range: '5 ft.',
-        desc: 'Finesse.'
-    },
-    {
-        key: 'knife',
-        label: 'Knife',
-        name: 'Combat Knife',
-        type: 'Melee Weapon Attack',
-        ability: 'finesse',
-        baseDice: '1d4',
-        damageType: 'piercing',
-        range: '5 ft.',
         desc: 'Finesse, light.'
-    },
-    {
-        key: 'grenade',
-        label: 'Grenade',
-        name: 'Frag Grenade',
-        type: 'Action',
-        ability: 'dex',
-        noAttack: true,
-        noDamageMod: true,
-        baseDice: '3d6',
-        damageType: 'piercing',
-        range: '60 ft.',
-        descTemplate: '15-ft radius; DC {dc} DEX save, half damage on success.'
     }
 ];
 
@@ -255,383 +292,260 @@ export function createWeaponAction(presetKey, statblock = null) {
 
 export const STATBLOCK_PRESETS = [
     {
-        id: 'bandit',
-        label: 'Bandit / Street Thug (CR 1/8)',
-        shortLabel: 'Bandit',
-        aliases: ['bandit', 'thug', 'scav', 'ganger', 'grunt', 'default'],
-        defaultHP: 11,
+        id: 'e',
+        tier: 'E',
+        label: 'E Tier — Street Thug / Door Guard (26 HP)',
+        shortLabel: 'E Tier',
+        aliases: ['e', 'tier-e', 'thug', 'bandit', 'guard', 'grunt', 'default'],
+        defaultHP: 26,
         defaultAC: 12,
         statblock: {
-            presetId: 'bandit',
+            presetId: 'e',
             sizeType: 'Medium humanoid',
-            cr: '1/8',
+            tier: 'E',
             prof: 2,
             speed: '30 ft.',
-            acNote: 'kevlar jacket',
-            hpFormula: '2d8+2',
-            abilities: { str: 11, dex: 12, con: 12, int: 10, wis: 10, cha: 10 },
+            acNote: '',
+            hpFormula: '',
+            abilities: { str: 11, dex: 12, con: 14, int: 10, wis: 10, cha: 10 },
             saveProfs: [],
             skills: [],
             senses: '',
             resistances: '',
-            languages: 'Common',
+            languages: '',
             traits: [],
             actions: [
                 {
-                    id: 'act_bandit_pistol',
-                    name: 'Semi-Auto Pistol',
+                    id: 'act_tier_e_gun',
+                    name: 'Light Autopistol',
                     type: 'Ranged Weapon Attack',
                     toHit: 3,
                     range: '40/120 ft.',
-                    damage: '1d10+1',
-                    damageType: 'piercing',
-                    desc: 'Reload (15 shots).'
-                },
-                {
-                    id: 'act_bandit_knife',
-                    name: 'Combat Knife',
-                    type: 'Melee Weapon Attack',
-                    toHit: 3,
-                    range: '5 ft.',
-                    damage: '1d4+1',
-                    damageType: 'piercing',
-                    desc: 'Finesse, light.'
-                }
-            ]
-        }
-    },
-    {
-        id: 'corp_guard',
-        label: 'Corp Security (CR 1/2)',
-        shortLabel: 'Corp Guard',
-        aliases: ['corp', 'guard', 'security', 'trooper', 'militech', 'arasaka'],
-        defaultHP: 22,
-        defaultAC: 15,
-        statblock: {
-            presetId: 'corp_guard',
-            sizeType: 'Medium humanoid',
-            cr: '1/2',
-            prof: 2,
-            speed: '30 ft.',
-            acNote: 'tactical vest',
-            hpFormula: '4d8+4',
-            abilities: { str: 13, dex: 14, con: 13, int: 10, wis: 12, cha: 10 },
-            saveProfs: ['con'],
-            skills: [{ name: 'Perception', bonus: 3 }],
-            senses: '',
-            resistances: '',
-            languages: 'Common',
-            traits: [
-                {
-                    id: 'tr_corp_comms',
-                    name: 'Tactical Comms',
-                    desc: 'Advantage on initiative and cannot be surprised while linked to squad tac-net.'
-                }
-            ],
-            actions: [
-                {
-                    id: 'act_corp_smg',
-                    name: 'Submachine Gun',
-                    type: 'Ranged Weapon Attack',
-                    toHit: 4,
-                    range: '30/90 ft.',
-                    damage: '2d4+2',
-                    damageType: 'piercing',
-                    desc: 'Burst Fire (10-ft cube, DC 12 DEX save).'
-                },
-                {
-                    id: 'act_corp_baton',
-                    name: 'Stun Baton',
-                    type: 'Melee Weapon Attack',
-                    toHit: 3,
-                    range: '5 ft.',
                     damage: '1d6+1',
-                    damageType: 'bludgeoning',
-                    desc: 'Target makes DC 11 CON save or loses reactions until start of its next turn.'
+                    damageType: 'piercing',
+                    desc: ''
                 }
             ]
         }
     },
     {
-        id: 'netrunner',
-        label: 'Netrunner (CR 1)',
-        shortLabel: 'Netrunner',
-        aliases: ['netrunner', 'net', 'hacker', 'decker'],
-        defaultHP: 27,
+        id: 'd',
+        tier: 'D',
+        label: 'D Tier — Booster / Novice Solo (39 HP)',
+        shortLabel: 'D Tier',
+        aliases: ['d', 'tier-d', 'booster', 'novice', 'ganger', 'scav'],
+        defaultHP: 39,
         defaultAC: 13,
         statblock: {
-            presetId: 'netrunner',
+            presetId: 'd',
             sizeType: 'Medium humanoid',
-            cr: '1',
+            tier: 'D',
             prof: 2,
             speed: '30 ft.',
-            acNote: 'weave coat',
-            hpFormula: '6d8',
-            abilities: { str: 9, dex: 14, con: 11, int: 16, wis: 12, cha: 12 },
-            saveProfs: ['int', 'wis'],
-            skills: [
-                { name: 'Investigation', bonus: 5 },
-                { name: 'Stealth', bonus: 4 }
-            ],
+            acNote: '',
+            hpFormula: '',
+            abilities: { str: 12, dex: 14, con: 14, int: 10, wis: 10, cha: 10 },
+            saveProfs: [],
+            skills: [],
             senses: '',
             resistances: '',
-            languages: 'Common, Code',
-            traits: [
-                {
-                    id: 'tr_net_deck',
-                    name: 'Neural Cyberdeck',
-                    desc: 'Quickhack Save DC 13, +5 to hit. Can target cyberware-equipped creatures within 60 ft.'
-                }
-            ],
+            languages: '',
+            traits: [],
             actions: [
                 {
-                    id: 'act_net_pistol',
-                    name: 'Smart Pistol',
+                    id: 'act_tier_d_gun',
+                    name: 'Medium Autopistol',
                     type: 'Ranged Weapon Attack',
                     toHit: 4,
                     range: '40/120 ft.',
-                    damage: '1d10+2',
+                    damage: '2d6+1',
                     damageType: 'piercing',
-                    desc: 'Smart-link ignores half cover.'
-                },
-                {
-                    id: 'act_net_hack',
-                    name: 'Short Circuit (Quickhack)',
-                    type: 'Action',
-                    toHit: null,
-                    range: '60 ft.',
-                    damage: '2d8',
-                    damageType: 'lightning',
-                    desc: 'DC 13 INT save, half damage on success. On fail, target has disadvantage on its next attack.'
+                    desc: ''
                 }
             ]
         }
     },
     {
-        id: 'heavy',
-        label: 'Heavy / Bruiser (CR 2)',
-        shortLabel: 'Heavy',
-        aliases: ['heavy', 'bruiser', 'enforcer', 'tank', 'brute'],
-        defaultHP: 52,
-        defaultAC: 16,
+        id: 'c',
+        tier: 'C',
+        label: 'C Tier — Corp Guard / City Police (50 HP)',
+        shortLabel: 'C Tier',
+        aliases: ['c', 'tier-c', 'corp', 'police', 'ncpd', 'cop', 'solo'],
+        defaultHP: 50,
+        defaultAC: 14,
         statblock: {
-            presetId: 'heavy',
+            presetId: 'c',
             sizeType: 'Medium humanoid',
-            cr: '2',
+            tier: 'C',
             prof: 2,
             speed: '30 ft.',
-            acNote: 'subdermal plating',
-            hpFormula: '7d8+21',
-            abilities: { str: 17, dex: 10, con: 16, int: 8, wis: 10, cha: 9 },
-            saveProfs: ['str', 'con'],
-            skills: [
-                { name: 'Athletics', bonus: 5 },
-                { name: 'Intimidation', bonus: 1 }
-            ],
+            acNote: '',
+            hpFormula: '',
+            abilities: { str: 12, dex: 14, con: 14, int: 10, wis: 11, cha: 10 },
+            saveProfs: [],
+            skills: [],
             senses: '',
             resistances: '',
-            languages: 'Common',
-            traits: [
-                {
-                    id: 'tr_heavy_tough',
-                    name: 'Chrome Toughness',
-                    desc: 'Advantage on saving throws against being knocked prone or pushed.'
-                }
-            ],
+            languages: '',
+            traits: [],
             actions: [
                 {
-                    id: 'act_heavy_multi',
-                    name: 'Multiattack',
-                    type: 'Action',
-                    toHit: null,
-                    range: '',
-                    damage: '',
-                    damageType: '',
-                    desc: 'Makes two melee attacks or one shotgun attack and one Gorilla Arms slam.'
-                },
-                {
-                    id: 'act_heavy_shotgun',
-                    name: 'Pump Shotgun',
+                    id: 'act_tier_c_gun',
+                    name: 'Medium SMG',
                     type: 'Ranged Weapon Attack',
-                    toHit: 2,
-                    range: '20/60 ft.',
-                    damage: '2d8',
-                    damageType: 'piercing',
-                    desc: 'Reload (6 shots).'
-                },
-                {
-                    id: 'act_heavy_fists',
-                    name: 'Gorilla Arms',
-                    type: 'Melee Weapon Attack',
-                    toHit: 5,
-                    range: '5 ft.',
-                    damage: '1d10+3',
-                    damageType: 'bludgeoning',
-                    desc: 'DC 13 STR save or pushed 10 ft.'
-                }
-            ]
-        }
-    },
-    {
-        id: 'sniper',
-        label: 'Sniper / Recon (CR 2)',
-        shortLabel: 'Sniper',
-        aliases: ['sniper', 'recon', 'marksman', 'assassin', 'scout'],
-        defaultHP: 33,
-        defaultAC: 14,
-        statblock: {
-            presetId: 'sniper',
-            sizeType: 'Medium humanoid',
-            cr: '2',
-            prof: 2,
-            speed: '35 ft.',
-            acNote: 'stealth rig',
-            hpFormula: '6d8+6',
-            abilities: { str: 10, dex: 16, con: 12, int: 12, wis: 15, cha: 10 },
-            saveProfs: ['dex'],
-            skills: [
-                { name: 'Stealth', bonus: 5 },
-                { name: 'Perception', bonus: 4 }
-            ],
-            senses: 'Darkvision 120 ft. (Cyberoptics)',
-            resistances: '',
-            languages: 'Common',
-            traits: [
-                {
-                    id: 'tr_sniper_aim',
-                    name: 'Steady Aim',
-                    desc: 'If the sniper does not move on its turn, it gains advantage on its next ranged weapon attack.'
-                }
-            ],
-            actions: [
-                {
-                    id: 'act_sniper_rifle',
-                    name: 'Sniper Rifle',
-                    type: 'Ranged Weapon Attack',
-                    toHit: 5,
-                    range: '150/600 ft.',
-                    damage: '2d10+3',
-                    damageType: 'piercing',
-                    desc: 'Heavy, Two-Handed, Reload (5 shots).'
-                },
-                {
-                    id: 'act_sniper_pistol',
-                    name: 'Semi-Auto Pistol',
-                    type: 'Ranged Weapon Attack',
-                    toHit: 5,
-                    range: '40/120 ft.',
-                    damage: '1d10+3',
-                    damageType: 'piercing',
-                    desc: 'Reload (15 shots).'
-                }
-            ]
-        }
-    },
-    {
-        id: 'cyberpsycho',
-        label: 'Cyberpsycho (CR 5)',
-        shortLabel: 'Cyberpsycho',
-        aliases: ['cyberpsycho', 'psycho', 'boss', 'solo'],
-        defaultHP: 95,
-        defaultAC: 17,
-        statblock: {
-            presetId: 'cyberpsycho',
-            sizeType: 'Medium humanoid',
-            cr: '5',
-            prof: 3,
-            speed: '40 ft.',
-            acNote: 'armored frame',
-            hpFormula: '10d10+40',
-            abilities: { str: 18, dex: 16, con: 18, int: 10, wis: 8, cha: 12 },
-            saveProfs: ['str', 'dex', 'con'],
-            skills: [{ name: 'Athletics', bonus: 7 }],
-            senses: 'Darkvision 60 ft.',
-            resistances: 'bludgeoning, piercing, slashing from non-tech melee',
-            languages: 'Common',
-            traits: [
-                {
-                    id: 'tr_psycho_sandy',
-                    name: 'Sandevistan Surge (1/Combat)',
-                    desc: 'Takes one additional action and doubles movement speed until end of turn.'
-                },
-                {
-                    id: 'tr_psycho_pain',
-                    name: 'Pain Editor',
-                    desc: 'Immune to frightened; advantage on saves against stunned.'
-                }
-            ],
-            actions: [
-                {
-                    id: 'act_psycho_multi',
-                    name: 'Multiattack',
-                    type: 'Action',
-                    toHit: null,
-                    range: '',
-                    damage: '',
-                    damageType: '',
-                    desc: 'Makes three Mantis Blade attacks, or two Heavy Pistol shots.'
-                },
-                {
-                    id: 'act_psycho_blades',
-                    name: 'Mantis Blades',
-                    type: 'Melee Weapon Attack',
-                    toHit: 7,
-                    range: '5 ft.',
-                    damage: '1d8+4',
-                    damageType: 'slashing',
-                    desc: 'Crit on 19-20.'
-                },
-                {
-                    id: 'act_psycho_pistol',
-                    name: 'Heavy Pistol',
-                    type: 'Ranged Weapon Attack',
-                    toHit: 6,
-                    range: '40/120 ft.',
+                    toHit: 4,
+                    range: '30/90 ft.',
                     damage: '2d6+3',
                     damageType: 'piercing',
-                    desc: 'Reload (8 shots).'
+                    desc: ''
                 }
             ]
         }
     },
     {
-        id: 'drone',
-        label: 'Combat Drone (CR 1/2)',
-        shortLabel: 'Drone',
-        aliases: ['drone', 'bot', 'turret', 'mech', 'construct'],
-        defaultHP: 18,
-        defaultAC: 14,
+        id: 'b',
+        tier: 'B',
+        label: 'B Tier — Corp Security / Bodyguard (65 HP)',
+        shortLabel: 'B Tier',
+        aliases: ['b', 'tier-b', 'security', 'bodyguard', 'trooper'],
+        defaultHP: 65,
+        defaultAC: 15,
         statblock: {
-            presetId: 'drone',
-            sizeType: 'Small construct',
-            cr: '1/2',
-            prof: 2,
-            speed: '0 ft., fly 40 ft. (hover)',
-            acNote: 'carbon chassis',
-            hpFormula: '4d6+4',
-            abilities: { str: 8, dex: 16, con: 12, int: 6, wis: 12, cha: 3 },
-            saveProfs: ['dex'],
-            skills: [{ name: 'Perception', bonus: 3 }],
-            senses: 'Darkvision 60 ft.',
-            resistances: 'poison, psychic',
-            languages: 'Understands operator commands',
-            traits: [
-                {
-                    id: 'tr_drone_hover',
-                    name: 'Hover & Optical Camo',
-                    desc: 'Remains airborne if speed is reduced to 0. Advantage on Stealth while stationary.'
-                }
-            ],
+            presetId: 'b',
+            sizeType: 'Medium humanoid',
+            tier: 'B',
+            prof: 3,
+            speed: '30 ft.',
+            acNote: '',
+            hpFormula: '',
+            abilities: { str: 14, dex: 16, con: 14, int: 10, wis: 12, cha: 10 },
+            saveProfs: [],
+            skills: [],
+            senses: '',
+            resistances: '',
+            languages: '',
+            traits: [],
             actions: [
                 {
-                    id: 'act_drone_smg',
-                    name: 'Mounted SMG',
+                    id: 'act_tier_b_gun',
+                    name: 'Heavy SMG',
                     type: 'Ranged Weapon Attack',
-                    toHit: 5,
+                    toHit: 6,
                     range: '30/90 ft.',
-                    damage: '2d4+3',
+                    damage: '4d6+1',
                     damageType: 'piercing',
-                    desc: 'Burst Fire (10-ft cube, DC 13 DEX save).'
+                    desc: ''
+                }
+            ]
+        }
+    },
+    {
+        id: 'a',
+        tier: 'A',
+        label: 'A Tier — Military / SWAT / High Sec (80 HP)',
+        shortLabel: 'A Tier',
+        aliases: ['a', 'tier-a', 'military', 'swat', 'highsec'],
+        defaultHP: 80,
+        defaultAC: 16,
+        statblock: {
+            presetId: 'a',
+            sizeType: 'Medium humanoid',
+            tier: 'A',
+            prof: 3,
+            speed: '30 ft.',
+            acNote: '',
+            hpFormula: '',
+            abilities: { str: 14, dex: 16, con: 16, int: 11, wis: 12, cha: 10 },
+            saveProfs: [],
+            skills: [],
+            senses: '',
+            resistances: '',
+            languages: '',
+            traits: [],
+            actions: [
+                {
+                    id: 'act_tier_a_gun',
+                    name: 'Assault Rifle',
+                    type: 'Ranged Weapon Attack',
+                    toHit: 6,
+                    range: '80/240 ft.',
+                    damage: '6d6+2',
+                    damageType: 'piercing',
+                    desc: ''
+                }
+            ]
+        }
+    },
+    {
+        id: 'aa',
+        tier: 'AA',
+        label: 'AA Tier — Spec Ops / Elite / MaxTac (130 HP)',
+        shortLabel: 'AA Tier',
+        aliases: ['aa', 'tier-aa', 'specops', 'elite', 'maxtac'],
+        defaultHP: 130,
+        defaultAC: 18,
+        statblock: {
+            presetId: 'aa',
+            sizeType: 'Medium humanoid',
+            tier: 'AA',
+            prof: 4,
+            speed: '35 ft.',
+            acNote: '',
+            hpFormula: '',
+            abilities: { str: 16, dex: 18, con: 16, int: 12, wis: 14, cha: 12 },
+            saveProfs: [],
+            skills: [],
+            senses: '',
+            resistances: '',
+            languages: '',
+            traits: [],
+            actions: [
+                {
+                    id: 'act_tier_aa_gun',
+                    name: 'Assault Rifle',
+                    type: 'Ranged Weapon Attack',
+                    toHit: 8,
+                    range: '80/240 ft.',
+                    damage: '6d6+2',
+                    damageType: 'piercing',
+                    desc: ''
+                }
+            ]
+        }
+    },
+    {
+        id: 's',
+        tier: 'S',
+        label: 'S Tier — C208 / Metal Gear (500 HP)',
+        shortLabel: 'S Tier',
+        aliases: ['s', 'tier-s', 'c208', 'metalgear', 'metal gear', 'mech', 'boss'],
+        defaultHP: 500,
+        defaultAC: 20,
+        statblock: {
+            presetId: 's',
+            sizeType: 'Huge construct',
+            tier: 'S',
+            prof: 6,
+            speed: '40 ft.',
+            acNote: '',
+            hpFormula: '',
+            abilities: { str: 24, dex: 16, con: 24, int: 12, wis: 14, cha: 10 },
+            saveProfs: [],
+            skills: [],
+            senses: '',
+            resistances: '',
+            languages: '',
+            traits: [],
+            actions: [
+                {
+                    id: 'act_tier_s_gun',
+                    name: 'Heavy Weapon',
+                    type: 'Ranged Weapon Attack',
+                    toHit: 9,
+                    range: '80/240 ft.',
+                    damage: '4d10',
+                    damageType: 'piercing',
+                    desc: 'Heavy, Two-Handed.'
                 }
             ]
         }
@@ -639,7 +553,8 @@ export const STATBLOCK_PRESETS = [
 ];
 
 export function getPresetById(id) {
-    return STATBLOCK_PRESETS.find(p => p.id === id) || null;
+    const key = String(id || '').trim().toLowerCase();
+    return STATBLOCK_PRESETS.find(p => p.id === key) || null;
 }
 
 export function findPresetByQuery(query) {
@@ -649,7 +564,6 @@ export function findPresetByQuery(query) {
         STATBLOCK_PRESETS.find(p => p.id === q) ||
         STATBLOCK_PRESETS.find(p => p.aliases.includes(q)) ||
         STATBLOCK_PRESETS.find(p =>
-            p.id.startsWith(q) ||
             p.shortLabel.toLowerCase().startsWith(q) ||
             p.label.toLowerCase().includes(q) ||
             p.aliases.some(a => a.startsWith(q))
@@ -659,8 +573,8 @@ export function findPresetByQuery(query) {
 }
 
 export function createDefaultStatblock() {
-    const bandit = STATBLOCK_PRESETS[0].statblock;
-    const cloned = deepClone(bandit);
+    const tierE = STATBLOCK_PRESETS[0].statblock;
+    const cloned = deepClone(tierE);
     cloned.actions = cloned.actions.map(a => ({ ...a, id: makeItemId('act') }));
     cloned.traits = cloned.traits.map(t => ({ ...t, id: makeItemId('tr') }));
     return cloned;
@@ -762,12 +676,12 @@ export function normalizeStatblock(raw) {
         return defaults;
     }
 
-    const cr = typeof raw.cr === 'string' && raw.cr.trim()
-        ? raw.cr.trim()
-        : (Number.isFinite(Number(raw.cr)) ? String(raw.cr) : defaults.cr);
+    const rawTier = typeof raw.tier === 'string' && raw.tier.trim()
+        ? raw.tier.trim().toUpperCase()
+        : defaults.tier;
 
     const profNum = Number(raw.prof);
-    const prof = Number.isFinite(profNum) ? Math.min(9, Math.max(1, Math.round(profNum))) : crToProf(cr);
+    const prof = Number.isFinite(profNum) ? Math.min(9, Math.max(1, Math.round(profNum))) : tierToProf(rawTier);
 
     const rawAbs = raw.abilities && typeof raw.abilities === 'object' ? raw.abilities : {};
     const abilities = {};
@@ -776,9 +690,9 @@ export function normalizeStatblock(raw) {
     });
 
     return {
-        presetId: typeof raw.presetId === 'string' ? raw.presetId : '',
+        presetId: typeof raw.presetId === 'string' && getPresetById(raw.presetId) ? raw.presetId.toLowerCase() : '',
         sizeType: typeof raw.sizeType === 'string' && raw.sizeType.trim() ? raw.sizeType : defaults.sizeType,
-        cr,
+        tier: rawTier,
         prof,
         speed: typeof raw.speed === 'string' && raw.speed.trim() ? raw.speed : defaults.speed,
         acNote: typeof raw.acNote === 'string' ? raw.acNote : '',

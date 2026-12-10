@@ -1,9 +1,11 @@
 import { ref } from 'vue';
 import { defineStore } from 'pinia';
 
-const FALLBACK_STATBLOCK_PROMPT = `You generate concise, balanced D&D 5e statblocks for a cyberpunk tabletop RPG campaign.
+const FALLBACK_STATBLOCK_PROMPT = `You generate concise, minimalist D&D 2024 (5.5e) statblocks for a cyberpunk homebrew tabletop RPG campaign.
+Tiers (instead of CR): E (~26 HP), D (~39 HP), C (~50 HP), B (~65 HP), A (~80 HP), AA (~130 HP), S (~500 HP).
+Firearms do NOT add ability modifier to damage (only to hit). Standard weapons: Light Autopistol (1d6+1), Medium Autopistol (2d6+1), Heavy Autopistol (3d6), Very Heavy Autopistol (4d6+1), Light SMG (2d6+1), Medium SMG (2d6+3), Heavy SMG (4d6+1), Assault Rifle (6d6+2), Shotgun (4d6), Heavy Weapon (4d10), Monoknife (2d4 + ability mod). Give one primary weapon by default and keep traits empty unless requested.
 Respond with ONLY a valid JSON object (no markdown fences, no commentary) using these fields:
-name (string), maxHP (integer), ac (integer), acNote (string), hpFormula (string), sizeType (string), cr (string), prof (integer), speed (string), abilities ({ str, dex, con, int, wis, cha }), saveProfs (string[]), skills ([{ name, bonus }]), senses (string), resistances (string), languages (string), traits ([{ name, desc }]), actions ([{ name, type, toHit (int|null), range, damage (dice formula), damageType, desc }]).`;
+name (string), maxHP (integer), ac (integer), acNote (string), hpFormula (string), sizeType (string), tier (E|D|C|B|A|AA|S), prof (integer), speed (string), abilities ({ str, dex, con, int, wis, cha }), saveProfs (string[]), skills ([{ name, bonus }]), senses (string), resistances (string), languages (string), traits ([{ name, desc }]), actions ([{ name, type, toHit (int|null), range, damage (dice formula), damageType, desc }]).`;
 
 function extractJsonObject(rawText) {
     const trimmed = String(rawText || '').trim();
@@ -77,7 +79,7 @@ export const useAIStore = defineStore('ai', () => {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
-                        prompt: `Generate a cyberpunk D&D 5e statblock for: ${cleaned}`,
+                        prompt: `Generate a cyberpunk D&D 2024 (5.5e) statblock for: ${cleaned}`,
                         context: [{ role: 'system', content: FALLBACK_STATBLOCK_PROMPT }]
                     })
                 });

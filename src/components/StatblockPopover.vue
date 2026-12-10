@@ -25,7 +25,7 @@
                     <div class="sb-subtitle text-muted">
                         {{ sb.sizeType }}
                         <span class="mx-1">·</span>
-                        CR {{ sb.cr }}
+                        TIER {{ sb.tier }}
                         <span class="mx-1">·</span>
                         PROF {{ formatSigned(sb.prof) }}
                     </div>
@@ -221,16 +221,16 @@
 
                 <!-- ========== INLINE EDIT MODE ========== -->
                 <template v-else>
-                    <!-- Quick-Prep Bar: Presets + AI Generate -->
+                    <!-- Quick-Prep Bar: Tier Presets + AI Generate -->
                     <div class="sb-prep-bar">
                         <div class="d-flex align-items-center gap-1">
-                            <span class="sb-micro-label flex-shrink-0">PRESET</span>
+                            <span class="sb-micro-label flex-shrink-0">TIER</span>
                             <select
                                 class="form-select form-select-sm sb-input flex-grow-1"
                                 :value="sb.presetId || ''"
                                 @change="onPresetSelect($event.target.value)"
                             >
-                                <option value="" disabled>Quick-swap archetype...</option>
+                                <option value="" disabled>Quick-swap tier goon template...</option>
                                 <option v-for="p in STATBLOCK_PRESETS" :key="p.id" :value="p.id">
                                     {{ p.label }}
                                 </option>
@@ -243,7 +243,7 @@
                                 v-model="aiPrompt"
                                 type="text"
                                 class="form-control form-control-sm sb-input flex-grow-1"
-                                placeholder="e.g. Arasaka cyber-ninja w/ katana, CR 3"
+                                placeholder="e.g. AA-Tier MaxTac sniper, or C-Tier Militech guard"
                                 :disabled="ai.thinking"
                                 @keydown.enter.prevent="handleAiGenerate"
                             />
@@ -291,16 +291,16 @@
                             />
                         </div>
                         <div class="sb-field">
-                            <label class="sb-micro-label">CR</label>
+                            <label class="sb-micro-label">TIER</label>
                             <input
-                                v-model="sb.cr"
-                                list="sb-cr-options"
+                                v-model="sb.tier"
+                                list="sb-tier-options"
                                 type="text"
-                                class="form-control form-control-sm sb-input text-center"
-                                @input="onCrInput"
+                                class="form-control form-control-sm sb-input text-center text-uppercase"
+                                @input="onTierInput"
                             />
-                            <datalist id="sb-cr-options">
-                                <option v-for="opt in CR_OPTIONS" :key="opt" :value="opt" />
+                            <datalist id="sb-tier-options">
+                                <option v-for="opt in TIER_OPTIONS" :key="opt" :value="opt" />
                             </datalist>
                         </div>
                         <div class="sb-field">
@@ -543,7 +543,7 @@
                                 :key="w.key"
                                 type="button"
                                 class="sb-quick-add"
-                                :title="`Add ${w.name} scaled to current stats`"
+                                :title="`Add ${w.name} (${w.baseDice}${w.noDamageMod ? '' : '+mod'} ${w.damageType})`"
                                 @click="addWeapon(w.key)"
                             >
                                 + {{ w.label }}
@@ -728,11 +728,11 @@ import {
     ABILITY_LABELS,
     ACTION_TYPES,
     SKILLS_5E,
-    CR_OPTIONS,
+    TIER_OPTIONS,
     WEAPON_PRESETS,
     STATBLOCK_PRESETS,
     abilityMod,
-    crToProf,
+    tierToProf,
     formatSigned,
     buildD20Formula,
     getSaveBonus,
@@ -1011,15 +1011,16 @@ async function handleAiGenerate() {
     const ok = commandStore.applyGeneratedStatblock(entity.value.id, res.data);
     if (ok) {
         aiPrompt.value = '';
-        showNotice(`Generated "${entity.value.name}" (CR ${entity.value.statblock.cr})`);
+        showNotice(`Generated "${entity.value.name}" (Tier ${entity.value.statblock.tier})`);
     } else {
         showNotice('Could not apply generated statblock.', 'error');
     }
 }
 
-function onCrInput() {
+function onTierInput() {
     if (!sb.value) return;
-    sb.value.prof = crToProf(sb.value.cr);
+    sb.value.tier = String(sb.value.tier || '').toUpperCase();
+    sb.value.prof = tierToProf(sb.value.tier);
     persist();
 }
 

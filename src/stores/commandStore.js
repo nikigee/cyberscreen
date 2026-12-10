@@ -396,7 +396,7 @@ export const useCommandStore = defineStore('command', () => {
         if (!entity) return false;
         const ok = applyGeneratedStatblockToEntity(entity, aiData);
         if (ok) {
-            cyberlog.write(`${entity.name} (${entity.id}) statblock generated via AI (CR ${entity.statblock.cr})`);
+            cyberlog.write(`${entity.name} (${entity.id}) statblock generated via AI (Tier ${entity.statblock.tier})`);
             saveEntities();
         }
         return ok;

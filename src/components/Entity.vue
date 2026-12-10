@@ -87,7 +87,7 @@
 			@click.stop="onStatblockClick"
 		>
 			<i class="bi bi-person-vcard spine-icon"></i>
-			<span class="spine-cr font-monospace">{{ crBadge }}</span>
+			<span class="spine-tier font-monospace">{{ tierBadge }}</span>
 		</button>
 	</div>
 </template>
@@ -111,9 +111,9 @@ const isStatblockActive = computed(() => statblockUi.activeEntityId === props.en
 const isStatblockPinned = computed(() => isStatblockActive.value && statblockUi.pinned);
 const isNeutralized = computed(() => Number(props.entity?.currentHP) <= 0);
 
-const crBadge = computed(() => {
-	const cr = props.entity?.statblock?.cr;
-	return cr ? `CR ${cr}` : 'STAT';
+const tierBadge = computed(() => {
+	const tier = props.entity?.statblock?.tier;
+	return tier ? `TIER ${tier}` : 'STAT';
 });
 
 const hpPercent = computed(() => {
@@ -135,9 +135,10 @@ const hpStateClass = computed(() => {
 });
 
 const hpBarClass = computed(() => {
+	if (!props.entity?.friendly) return 'is-hostile';
 	if (isNeutralized.value || hpPercent.value <= 25) return 'is-critical';
 	if (hpPercent.value <= 50) return 'is-bloodied';
-	return props.entity?.friendly ? 'is-friendly' : 'is-healthy';
+	return 'is-friendly';
 });
 
 const onStatblockEnter = (event) => {
@@ -220,8 +221,8 @@ const onStatblockClick = (event) => {
 		line-height: 1;
 	}
 
-	.spine-cr {
-		font-size: 0.58rem;
+	.spine-tier {
+		font-size: 0.56rem;
 		letter-spacing: 0.3px;
 		line-height: 1;
 		white-space: nowrap;
@@ -234,7 +235,7 @@ const onStatblockClick = (event) => {
 		border-left-color: rgba(var(--card-accent-rgb), 0.6);
 		color: var(--card-accent);
 
-		.spine-cr {
+		.spine-tier {
 			opacity: 1;
 		}
 	}
@@ -244,7 +245,7 @@ const onStatblockClick = (event) => {
 		border-left-color: var(--card-accent);
 		color: #000;
 
-		.spine-cr {
+		.spine-tier {
 			opacity: 1;
 			font-weight: 700;
 		}
@@ -395,9 +396,9 @@ const onStatblockClick = (event) => {
 	height: 100%;
 	transition: width 0.55s ease-out, background-color 0.25s ease;
 
-	&.is-healthy {
-		background: var(--bs-secondary);
-		opacity: 0.75;
+	&.is-hostile,
+	&.is-critical {
+		background: var(--bs-primary);
 	}
 
 	&.is-friendly {
@@ -406,10 +407,6 @@ const onStatblockClick = (event) => {
 
 	&.is-bloodied {
 		background: #f5b942;
-	}
-
-	&.is-critical {
-		background: var(--bs-primary);
 	}
 }
 
