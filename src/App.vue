@@ -1,8 +1,13 @@
 <script setup>
 import { RouterLink, RouterView } from 'vue-router'
+import { useBootStore } from '@/stores/bootStore'
+import BootSequence from '@/components/BootSequence.vue'
+
+const bootStore = useBootStore()
 </script>
 
 <template>
+  <BootSequence v-if="bootStore.active" :key="bootStore.runId" />
   <div class="container my-4">
     <div class="text-center">
       .....

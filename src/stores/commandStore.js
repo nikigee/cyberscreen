@@ -4,6 +4,7 @@ import { useAIStore } from '@/stores/datafort';
 import { useMagicDice } from './mdStore';
 import { useSaveStore } from '@/stores/saveStore';
 import { useStatblockUiStore } from '@/stores/statblockUiStore';
+import { useBootStore } from '@/stores/bootStore';
 import {
     abilityMod,
     createDefaultStatblock,
@@ -57,7 +58,9 @@ const COMMAND_DEFS = {
         sub: {
             all: { desc: 'Clear all entities including friendlies' }
         }
-    }
+    },
+    reboot: { desc: 'Replay HADES boot sequence' },
+    boot: { alias: 'reboot' }
 };
 
 const ENTITY_CMDS = {
@@ -89,6 +92,7 @@ export const useCommandStore = defineStore('command', () => {
     const { md, cyberlog, roll } = useMagicDice();
     const saveStore = useSaveStore();
     const statblockUi = useStatblockUiStore();
+    const bootStore = useBootStore();
 
     class Entity {
         constructor(props = {}) {
@@ -969,6 +973,11 @@ export const useCommandStore = defineStore('command', () => {
                     }
                     break;
                 }
+
+                case "reboot": case "boot":
+                    statblockUi.close();
+                    bootStore.triggerBoot();
+                    break;
 
                 default:
                     // by default, we assume they've selected an entity

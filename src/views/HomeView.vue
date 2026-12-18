@@ -9,6 +9,9 @@ import InitWheel from '@/components/InitWheel.vue';
 import SaveList from '@/components/SaveList.vue';
 import SaveMenu from '@/components/SaveMenu.vue';
 import StatblockPopover from '@/components/StatblockPopover.vue';
+import { useBootStore } from '@/stores/bootStore';
+
+const bootStore = useBootStore();
 </script>
 
 <template>
@@ -33,6 +36,9 @@ import StatblockPopover from '@/components/StatblockPopover.vue';
                                         class="bi bi-filter me-2"></i> Initiative</a></li>
                             <li><a class="dropdown-item" href="#" data-bs-toggle="modal" data-bs-target="#savemenu"><i
                                         class="bi bi-floppy me-2"></i> Saved Encounters</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="#" @click.prevent="bootStore.triggerBoot()"><i
+                                        class="bi bi-arrow-clockwise me-2"></i> Reboot</a></li>
                         </ul>
                     </div>
                     <DiceRoller class="mt-3" />

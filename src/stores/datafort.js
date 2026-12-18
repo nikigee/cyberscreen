@@ -120,9 +120,42 @@ export const useAIStore = defineStore('ai', () => {
         }
     };
 
+    const getHost = () => {
+        try {
+            return new URL(getBaseUrl()).host;
+        } catch {
+            return getBaseUrl().replace(/^https?:\/\//i, '');
+        }
+    };
+
+    const ping = async (timeoutMs = 2400) => {
+        const host = getHost();
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+        const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        try {
+            const response = await fetch(`${getBaseUrl()}/`, {
+                method: 'GET',
+                signal: controller?.signal
+            });
+            const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt;
+            return {
+                online: response.ok,
+                latencyMs: Math.max(1, Math.round(elapsed)),
+                host
+            };
+        } catch {
+            return { online: false, host };
+        } finally {
+            if (timer) clearTimeout(timer);
+        }
+    };
+
     return {
         apiBaseUrl,
         thinking,
+        getHost,
+        ping,
         prompt,
         generateStatblock
     };
