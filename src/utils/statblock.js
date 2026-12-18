@@ -50,6 +50,16 @@ const TIER_PROF_MAP = {
     S: 6
 };
 
+export const TIER_XP_MAP = {
+    E: 50,
+    D: 100,
+    C: 200,
+    B: 450,
+    A: 1100,
+    AA: 2300,
+    S: 11500
+};
+
 let uidCounter = 0;
 
 export function makeItemId(prefix = 'sb') {
@@ -71,6 +81,11 @@ export function abilityMod(score) {
 export function tierToProf(tier) {
     const key = String(tier || '').trim().toUpperCase();
     return TIER_PROF_MAP[key] ?? 2;
+}
+
+export function tierToXp(tier) {
+    const key = String(tier || '').trim().toUpperCase();
+    return TIER_XP_MAP[key] ?? 50;
 }
 
 export function formatSigned(num) {
@@ -304,6 +319,7 @@ export const STATBLOCK_PRESETS = [
             sizeType: 'Medium humanoid',
             tier: 'E',
             prof: 2,
+            xpReward: 50,
             speed: '30 ft.',
             acNote: '',
             hpFormula: '',
@@ -341,6 +357,7 @@ export const STATBLOCK_PRESETS = [
             sizeType: 'Medium humanoid',
             tier: 'D',
             prof: 2,
+            xpReward: 100,
             speed: '30 ft.',
             acNote: '',
             hpFormula: '',
@@ -378,6 +395,7 @@ export const STATBLOCK_PRESETS = [
             sizeType: 'Medium humanoid',
             tier: 'C',
             prof: 2,
+            xpReward: 200,
             speed: '30 ft.',
             acNote: '',
             hpFormula: '',
@@ -415,6 +433,7 @@ export const STATBLOCK_PRESETS = [
             sizeType: 'Medium humanoid',
             tier: 'B',
             prof: 3,
+            xpReward: 450,
             speed: '30 ft.',
             acNote: '',
             hpFormula: '',
@@ -452,6 +471,7 @@ export const STATBLOCK_PRESETS = [
             sizeType: 'Medium humanoid',
             tier: 'A',
             prof: 3,
+            xpReward: 1100,
             speed: '30 ft.',
             acNote: '',
             hpFormula: '',
@@ -489,6 +509,7 @@ export const STATBLOCK_PRESETS = [
             sizeType: 'Medium humanoid',
             tier: 'AA',
             prof: 4,
+            xpReward: 2300,
             speed: '35 ft.',
             acNote: '',
             hpFormula: '',
@@ -526,6 +547,7 @@ export const STATBLOCK_PRESETS = [
             sizeType: 'Huge construct',
             tier: 'S',
             prof: 6,
+            xpReward: 11500,
             speed: '40 ft.',
             acNote: '',
             hpFormula: '',
@@ -683,6 +705,12 @@ export function normalizeStatblock(raw) {
     const profNum = Number(raw.prof);
     const prof = Number.isFinite(profNum) ? Math.min(9, Math.max(1, Math.round(profNum))) : tierToProf(rawTier);
 
+    const hasXpReward = raw.xpReward !== undefined && raw.xpReward !== null && raw.xpReward !== '';
+    const xpRewardNum = Number(raw.xpReward);
+    const xpReward = hasXpReward && Number.isFinite(xpRewardNum)
+        ? Math.max(0, Math.round(xpRewardNum))
+        : tierToXp(rawTier);
+
     const rawAbs = raw.abilities && typeof raw.abilities === 'object' ? raw.abilities : {};
     const abilities = {};
     ABILITIES.forEach(k => {
@@ -694,6 +722,7 @@ export function normalizeStatblock(raw) {
         sizeType: typeof raw.sizeType === 'string' && raw.sizeType.trim() ? raw.sizeType : defaults.sizeType,
         tier: rawTier,
         prof,
+        xpReward,
         speed: typeof raw.speed === 'string' && raw.speed.trim() ? raw.speed : defaults.speed,
         acNote: typeof raw.acNote === 'string' ? raw.acNote : '',
         hpFormula: typeof raw.hpFormula === 'string' ? raw.hpFormula : '',

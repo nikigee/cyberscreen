@@ -21,9 +21,16 @@
                     <label for="ac" class="form-label">Armor Class (AC)</label>
                     <input id="ac" v-model.number="form.ac" class="form-control" type="number" min="0" />
                 </div>
-                <div class="mb-3">
-                    <label for="initScore" class="form-label">Initiative Modifier</label>
-                    <input id="initScore" v-model.number="form.init.score" class="form-control" type="number" />
+                <div class="row">
+                    <div class="mb-3 col">
+                        <label for="initScore" class="form-label">Initiative Modifier</label>
+                        <input id="initScore" v-model.number="form.init.score" class="form-control" type="number" />
+                    </div>
+                    <div class="mb-3 col">
+                        <label for="entityXp" class="form-label">Total XP</label>
+                        <input id="entityXp" v-model.number="form.xp" class="form-control" type="number" min="0" />
+                        <div class="form-text text-muted small">{{ xpHint }}</div>
+                    </div>
                 </div>
                 <div class="row">
                     <div class="col mb-3">
@@ -62,6 +69,7 @@ import { ref, computed, watch, onMounted, onUnmounted } from 'vue';
 import { useCommandStore } from '@/stores/commandStore';
 import { useStatblockUiStore } from '@/stores/statblockUiStore';
 import { abilityMod } from '@/utils/statblock';
+import { formatXp, getXpProgress, normalizeXp } from '@/utils/xp';
 import CcModal from './ui/ccModal.vue';
 import { storeToRefs } from 'pinia';
 
@@ -75,9 +83,19 @@ const form = ref({});
 function loadEntityIntoForm() {
     if (editEntityID.value) {
         const entity = store.entities.get(editEntityID.value);
-        form.value = deepCopy(entity);
+        const copy = deepCopy(entity);
+        copy.xp = normalizeXp(copy.xp);
+        form.value = copy;
     }
 }
+
+const xpHint = computed(() => {
+    const xp = normalizeXp(form.value?.xp);
+    if (xp === 0) return '0 hides XP bar';
+    const info = getXpProgress(xp);
+    if (info.isMaxLevel) return `LVL ${info.level} · MAX`;
+    return `LVL ${info.level} · ${formatXp(info.remaining)} XP to LVL ${info.level + 1}`;
+});
 
 watch(editEntityID, loadEntityIntoForm);
 
@@ -119,6 +137,7 @@ function save() {
         const dexMod = abilityMod(payload.statblock?.abilities?.dex ?? 10);
         payload.init.manual = Number(payload.init.score) !== dexMod;
     }
+    payload.xp = normalizeXp(payload.xp);
     store.updateEntityFromForm(editEntityID.value, payload);
 }
 

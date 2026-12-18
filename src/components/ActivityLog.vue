@@ -72,6 +72,41 @@
                             </span>
                         </template>
 
+                        <!-- Structured XP -->
+                        <template v-else-if="item.meta && entryKind(item) === 'xp'">
+                            <button
+                                v-if="item.meta.entityName"
+                                type="button"
+                                class="log-entity"
+                                :class="entityClasses(item.meta.entityId)"
+                                :disabled="!hasEntity(item.meta.entityId)"
+                                :title="entityTooltip(item.meta.entityId, item.meta.entityName)"
+                                @click="selectEntity(item.meta.entityId)"
+                            >
+                                <span>{{ item.meta.entityName }}</span>
+                                <span v-if="item.meta.entityId" class="log-eid font-monospace">{{ item.meta.entityId }}</span>
+                            </button>
+
+                            <span v-if="item.meta.mode === 'set'" class="log-xp-delta font-monospace">SET</span>
+                            <span v-else-if="item.meta.delta < 0" class="log-delta-neg font-monospace">
+                                {{ item.meta.delta.toLocaleString('en-US') }}
+                            </span>
+                            <span v-else class="log-xp-delta font-monospace">
+                                +{{ Math.abs(item.meta.delta).toLocaleString('en-US') }}
+                            </span>
+
+                            <span class="log-sep">·</span>
+                            <span class="log-hp font-monospace">
+                                <span class="text-muted">{{ formatXp(item.meta.oldXp) }}</span>
+                                <span class="log-arrow">→</span>
+                                <span class="text-white">{{ formatXp(item.meta.newXp) }} XP</span>
+                            </span>
+
+                            <span v-if="item.meta.leveledUp" class="log-badge badge-white font-monospace">
+                                LEVEL UP · LVL {{ item.meta.newLevel }}
+                            </span>
+                        </template>
+
                         <!-- Structured ROLL / INIT -->
                         <template v-else-if="item.meta && (entryKind(item) === 'roll' || entryKind(item) === 'init')">
                             <button
@@ -196,6 +231,7 @@ import {
     formatDateDivider,
     tokenizeLegacyContent
 } from '@/utils/consoleFormat';
+import { formatXp } from '@/utils/xp';
 
 const ai = useAIStore();
 const { cyberlog, roll } = useMagicDice();
@@ -512,6 +548,11 @@ watch(() => cyberlog.log.length, scrollToBottom);
     font-weight: 700;
 }
 
+.log-xp-delta {
+    color: rgba(255, 255, 255, 0.9);
+    font-weight: 700;
+}
+
 .log-hp {
     font-size: 0.74rem;
 }
@@ -531,6 +572,11 @@ watch(() => cyberlog.log.length, scrollToBottom);
 
     &.badge-crimson {
         background: var(--bs-primary);
+        color: #000;
+    }
+
+    &.badge-white {
+        background: #ffffff;
         color: #000;
     }
 }

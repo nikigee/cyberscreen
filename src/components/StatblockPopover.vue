@@ -704,14 +704,34 @@
                     </template>
                 </div>
 
-                <button
-                    v-if="statblockUi.editing"
-                    type="button"
-                    class="btn btn-sm btn-outline-secondary sb-done-btn flex-shrink-0"
-                    @click="statblockUi.setEditing(false)"
+                <div v-if="statblockUi.editing" class="d-flex align-items-center gap-2 flex-shrink-0">
+                    <label v-if="!entity.friendly" class="sb-xp-edit d-flex align-items-center gap-1 mb-0 font-monospace">
+                        <span>gives</span>
+                        <input
+                            v-model.number="sb.xpReward"
+                            type="number"
+                            min="0"
+                            class="form-control form-control-sm sb-input sb-xp-input text-center"
+                            title="XP awarded for defeating this enemy"
+                            @input="persist"
+                            @blur="onXpRewardBlur"
+                        />
+                        <span>XP</span>
+                    </label>
+                    <button
+                        type="button"
+                        class="btn btn-sm btn-outline-secondary sb-done-btn flex-shrink-0"
+                        @click="statblockUi.setEditing(false)"
+                    >
+                        Done
+                    </button>
+                </div>
+                <span
+                    v-else-if="!entity.friendly && sb.xpReward > 0"
+                    class="sb-xp-reward font-monospace flex-shrink-0"
                 >
-                    Done
-                </button>
+                    gives {{ formatXp(sb.xpReward) }} XP
+                </span>
             </div>
         </div>
     </Teleport>
@@ -733,6 +753,7 @@ import {
     STATBLOCK_PRESETS,
     abilityMod,
     tierToProf,
+    tierToXp,
     formatSigned,
     buildD20Formula,
     getSaveBonus,
@@ -740,6 +761,7 @@ import {
     createWeaponAction,
     makeItemId
 } from '@/utils/statblock';
+import { formatXp } from '@/utils/xp';
 
 const commandStore = useCommandStore();
 const statblockUi = useStatblockUiStore();
@@ -1023,6 +1045,17 @@ function onTierInput() {
     if (!sb.value) return;
     sb.value.tier = String(sb.value.tier || '').toUpperCase();
     sb.value.prof = tierToProf(sb.value.tier);
+    sb.value.xpReward = tierToXp(sb.value.tier);
+    persist();
+}
+
+function onXpRewardBlur() {
+    if (!sb.value) return;
+    const raw = sb.value.xpReward;
+    const num = Number(raw);
+    sb.value.xpReward = (raw === '' || raw === null || raw === undefined || !Number.isFinite(num))
+        ? tierToXp(sb.value.tier)
+        : Math.max(0, Math.round(num));
     persist();
 }
 
@@ -1745,6 +1778,25 @@ onUnmounted(() => {
 .sb-done-btn {
     padding: 0.15rem 0.65rem;
     font-size: 0.74rem;
+}
+
+.sb-xp-reward {
+    font-size: 0.68rem;
+    color: rgba(255, 255, 255, 0.52);
+    letter-spacing: 0.3px;
+    white-space: nowrap;
+}
+
+.sb-xp-edit {
+    font-size: 0.66rem;
+    color: rgba(255, 255, 255, 0.56);
+    white-space: nowrap;
+}
+
+.sb-xp-input {
+    width: 64px;
+    padding: 0.1rem 0.25rem;
+    font-size: 0.7rem;
 }
 
 .min-w-0 {

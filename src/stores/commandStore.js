@@ -14,6 +14,7 @@ import {
     syncDexToInit,
     STATBLOCK_PRESETS
 } from '@/utils/statblock';
+import { normalizeXp, getXpProgress, formatXp } from '@/utils/xp';
 import * as bootstrap from 'bootstrap'; // Import Bootstrap JS
 
 const COMMAND_DEFS = {
@@ -43,6 +44,14 @@ const COMMAND_DEFS = {
     },
     save: { desc: 'Save encounter: save "name"' },
     load: { desc: 'Load encounter: load "name"' },
+    xp: {
+        desc: 'Award/set XP for all friendlies: xp [+300|-100|set 2700|all +300]',
+        sub: {
+            all: { desc: 'Apply XP to all friendlies: xp all +300' },
+            set: { desc: 'Set exact XP for all friendlies: xp set 2700' }
+        }
+    },
+    exp: { alias: 'xp' },
     clear: {
         desc: 'Clear hostiles from board (or "clear all" to include friendlies)',
         sub: {
@@ -70,7 +79,9 @@ const ENTITY_CMDS = {
     edit: { desc: 'Open edit modal' },
     stats: { desc: 'Open statblock or apply preset: stats [preset]' },
     statblock: { alias: 'stats' },
-    sb: { alias: 'stats' }
+    sb: { alias: 'stats' },
+    xp: { desc: 'Add/subtract/set XP: xp [+300|-100|set 2700]' },
+    exp: { alias: 'xp' }
 };
 
 export const useCommandStore = defineStore('command', () => {
@@ -99,6 +110,7 @@ export const useCommandStore = defineStore('command', () => {
                 : (hasInit && !props.statblock && initScore !== dexMod);
 
             this.init = { v: initV, score: initScore, manual: initManual };
+            this.xp = normalizeXp(props.xp);
             this.friendly = !!props.friendly;
         }
     }
@@ -367,6 +379,7 @@ export const useCommandStore = defineStore('command', () => {
                 score: abilityMod(statblock.abilities.dex),
                 manual: false
             },
+            xp: 0,
             friendly: false,
             statblock
         };
@@ -420,6 +433,57 @@ export const useCommandStore = defineStore('command', () => {
         if (!entityId || !formObj) return;
         entities.value.set(entityId, new Entity({ ...formObj, id: entityId }));
         saveEntities();
+    };
+
+    const parseXpArgs = (args) => {
+        if (!Array.isArray(args) || args.length === 0) return null;
+        const first = String(args[0] || '').trim().toLowerCase();
+        if (first === 'set') {
+            const raw = args[1];
+            if (raw === undefined || raw === '') return null;
+            const amount = Number(raw);
+            if (!Number.isFinite(amount)) return null;
+            return { mode: 'set', amount: normalizeXp(amount) };
+        }
+        const amount = Number(first);
+        if (!Number.isFinite(amount)) return null;
+        return { mode: 'delta', amount: Math.round(amount) };
+    };
+
+    const applyXpChange = (entity, { mode, amount }) => {
+        if (!entity) return;
+        const oldXp = normalizeXp(entity.xp);
+        const newXp = mode === 'set' ? normalizeXp(amount) : normalizeXp(oldXp + amount);
+        if (mode === 'delta' && amount === 0) return;
+
+        const before = getXpProgress(oldXp);
+        const after = getXpProgress(newXp);
+        entity.xp = newXp;
+
+        const delta = newXp - oldXp;
+        const leveledUp = after.level > before.level;
+        const actionText = mode === 'set'
+            ? `SET ${formatXp(newXp)} XP`
+            : `${delta >= 0 ? '+' : ''}${delta.toLocaleString('en-US')} XP`;
+        const lvlSuffix = leveledUp ? ` [LEVEL UP · LVL ${after.level}]` : '';
+
+        cyberlog.write(
+            `${entity.name} (${entity.id}) ${actionText} · ${formatXp(oldXp)} -> ${formatXp(newXp)} XP${lvlSuffix}`,
+            {
+                kind: 'xp',
+                meta: {
+                    entityId: entity.id,
+                    entityName: entity.name,
+                    mode,
+                    delta,
+                    oldXp,
+                    newXp,
+                    oldLevel: before.level,
+                    newLevel: after.level,
+                    leveledUp
+                }
+            }
+        );
     };
 
     const saveEntities = () => {
@@ -594,6 +658,15 @@ export const useCommandStore = defineStore('command', () => {
                 modal.show();
 
                 break;
+            case "xp": case "exp": {
+                const parsed = parseXpArgs(commandArgs.slice(2));
+                if (!parsed) {
+                    cyberlog.write('[warn] Usage: [id] xp [+300|-100|set 2700]', { kind: 'warn' });
+                } else {
+                    applyXpChange(selected, parsed);
+                }
+                break;
+            }
             case "stats": case "statblock": case "sb":
                 if (commandArgs[2]) {
                     const query = commandArgs.slice(2).join(" ");
@@ -840,6 +913,23 @@ export const useCommandStore = defineStore('command', () => {
                     } else {
                         saveStore.loadEncounter(loadName);
                     }
+                    break;
+                }
+
+                case "xp": case "exp": {
+                    const rawArgs = commandArgs.slice(1);
+                    const xpArgs = rawArgs[0]?.toLowerCase() === 'all' ? rawArgs.slice(1) : rawArgs;
+                    const parsed = parseXpArgs(xpArgs);
+                    if (!parsed) {
+                        cyberlog.write('[warn] Usage: xp [+300|-100|set 2700|all +300]', { kind: 'warn' });
+                        break;
+                    }
+                    const friendlies = Array.from(entities.value.values()).filter(e => e.friendly);
+                    if (friendlies.length === 0) {
+                        cyberlog.write('[warn] No friendly entities on the board to receive XP.', { kind: 'warn' });
+                        break;
+                    }
+                    friendlies.forEach(friendly => applyXpChange(friendly, parsed));
                     break;
                 }
 

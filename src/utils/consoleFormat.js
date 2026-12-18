@@ -4,6 +4,7 @@ export const LOG_KINDS = {
     roll: { tag: 'ROLL', variant: 'tag-cyan-outline' },
     init: { tag: 'INIT', variant: 'tag-cyan-outline' },
     stat: { tag: 'STAT', variant: 'tag-muted' },
+    xp: { tag: 'XP', variant: 'tag-muted' },
     note: { tag: 'NOTE', variant: 'tag-muted' },
     save: { tag: 'SAVE', variant: 'tag-cyan-outline' },
     ai: { tag: 'AI', variant: 'tag-cyan-solid' },
@@ -37,6 +38,7 @@ export function classifyEntry(entry) {
     if (/\b(CRIT|FUMBLE)\b!?/.test(text)) return 'roll';
     if (/\brolled initiative\b|\binitiative\b.*->/i.test(text)) return 'init';
     if (/\bstatblock\b/i.test(text)) return 'stat';
+    if (/\bLEVEL UP\b|(?:[+-]\d[\d,]*|\bSET\s+\d[\d,]*)\s+XP\b/i.test(text)) return 'xp';
     if (/\bnote\s*=>|\bnote\(s\)\s+cleared\b/i.test(text)) return 'note';
     if (/\bdealt\s+\d+\s+damage\b|\bhp:\s*-?\d+\s*->\s*-?\d+\s*\(-\d+\)/i.test(text)) return 'dmg';
     if (/\bfully healed\b|\bhealed\b.+\bby\b|\bhp:\s*-?\d+\s*->\s*-?\d+\s*\(\+?\d+\)/i.test(text)) return 'heal';

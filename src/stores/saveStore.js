@@ -3,6 +3,7 @@ import { defineStore } from 'pinia';
 import { useCommandStore } from '@/stores/commandStore';
 import { useMagicDice } from '@/stores/mdStore';
 import { abilityMod, normalizeStatblock } from '@/utils/statblock';
+import { normalizeXp } from '@/utils/xp';
 
 const STORAGE_KEY = 'saved_encounters';
 
@@ -64,6 +65,7 @@ function normalizeEntities(rawEntities) {
                 notes: Array.isArray(data.notes) ? data.notes.map(String) : [],
                 inv: Array.isArray(data.inv) ? data.inv.map(String) : [],
                 init: { v: initV, score: initScore, manual: initManual },
+                xp: normalizeXp(data.xp),
                 friendly: false,
                 statblock
             }

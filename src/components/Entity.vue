@@ -41,11 +41,25 @@
 					</div>
 				</div>
 
-				<div class="hp-readout font-monospace flex-shrink-0 text-end">
-					<span class="hp-label text-muted me-1">HP</span>
-					<span class="hp-current fw-bold" :class="hpStateClass">{{ entity.currentHP }}</span>
-					<span class="text-muted">/{{ entity.maxHP }}</span>
-					<span class="hp-pct text-muted ms-1">({{ hpPercent }}%)</span>
+				<div class="vitals-readout flex-shrink-0 text-end">
+					<div class="hp-readout font-monospace">
+						<span class="hp-label text-muted me-1">HP</span>
+						<span class="hp-current fw-bold" :class="hpStateClass">{{ entity.currentHP }}</span>
+						<span class="text-muted">/{{ entity.maxHP }}</span>
+						<span class="hp-pct text-muted ms-1">({{ hpPercent }}%)</span>
+					</div>
+					<div v-if="hasXp" class="xp-readout font-monospace" :title="xpTooltip">
+						<span class="xp-lvl">LVL {{ xpInfo.level }}</span>
+						<span class="xp-sep mx-1">·</span>
+						<template v-if="xpInfo.isMaxLevel">
+							<span>{{ formatXp(xpInfo.xp) }} XP</span>
+							<span class="xp-sep mx-1">·</span>
+							<span class="xp-lvl">MAX</span>
+						</template>
+						<template v-else>
+							<span>{{ formatXp(xpInfo.xp) }}/{{ formatXp(xpInfo.nextThreshold) }} XP</span>
+						</template>
+					</div>
 				</div>
 			</div>
 
@@ -68,6 +82,10 @@
 			<!-- Integrated Biomon HP bar -->
 			<div class="hp-track mt-2">
 				<div class="hp-fill" :class="hpBarClass" :style="{ width: clampedPercent + '%' }"></div>
+			</div>
+			<!-- Subtle XP progress line (only rendered when xp > 0) -->
+			<div v-if="hasXp" class="xp-track" :title="xpTooltip">
+				<div class="xp-fill" :style="{ width: xpInfo.percent + '%' }"></div>
 			</div>
 		</div>
 
@@ -95,6 +113,7 @@
 <script setup>
 import { computed } from 'vue';
 import { useStatblockUiStore } from '@/stores/statblockUiStore';
+import { formatXp, getXpProgress, normalizeXp } from '@/utils/xp';
 
 const props = defineProps({
 	entity: Object,
@@ -139,6 +158,17 @@ const hpBarClass = computed(() => {
 	if (isNeutralized.value || hpPercent.value <= 25) return 'is-critical';
 	if (hpPercent.value <= 50) return 'is-bloodied';
 	return 'is-friendly';
+});
+
+const hasXp = computed(() => normalizeXp(props.entity?.xp) > 0);
+const xpInfo = computed(() => getXpProgress(props.entity?.xp));
+const xpTooltip = computed(() => {
+	const info = xpInfo.value;
+	if (info.isMaxLevel) {
+		return `Level ${info.level} (Max) · ${formatXp(info.xp)} total XP`;
+	}
+	const pct = Math.floor(info.percent);
+	return `Level ${info.level} · ${formatXp(info.intoLevel)} / ${formatXp(info.levelSpan)} XP (${pct}%) · ${formatXp(info.remaining)} XP to Level ${info.level + 1}`;
 });
 
 const onStatblockEnter = (event) => {
@@ -349,6 +379,23 @@ const onStatblockClick = (event) => {
 	font-size: 0.72rem;
 }
 
+.xp-readout {
+	font-size: 0.64rem;
+	line-height: 1.25;
+	color: rgba(255, 255, 255, 0.54);
+	white-space: nowrap;
+	letter-spacing: 0.25px;
+}
+
+.xp-lvl {
+	color: rgba(255, 255, 255, 0.8);
+	font-weight: 700;
+}
+
+.xp-sep {
+	color: rgba(255, 255, 255, 0.3);
+}
+
 .entity-extras {
 	display: flex;
 	flex-direction: column;
@@ -408,6 +455,20 @@ const onStatblockClick = (event) => {
 	&.is-bloodied {
 		background: #f5b942;
 	}
+}
+
+.xp-track {
+	height: 1px;
+	width: 100%;
+	margin-top: 2px;
+	background: rgba(255, 255, 255, 0.08);
+	overflow: hidden;
+}
+
+.xp-fill {
+	height: 100%;
+	background: rgba(255, 255, 255, 0.62);
+	transition: width 0.45s ease-out;
 }
 
 .min-w-0 {
