@@ -126,10 +126,16 @@ export const useMagicDice = defineStore('md', () => {
     // Convenience quick roll function combining magicDice and consolidated console logging
     const roll = (input, options = {}) => {
         const opts = (options && typeof options === 'object') ? options : {};
-        const r = md.Dice.x(input);
+        // Mute internal unproxied push so each roll is recorded once through Vue's reactive proxy
+        const r = md.Dice.x(input, true);
         if (!r) return null;
 
         md.diceHistory.push(r);
+        try {
+            localStorage.setItem('last_roll', JSON.stringify(r));
+        } catch {
+            // ignore storage quota errors
+        }
 
         if (!opts.silent) {
             const firstDie = r.verboseList?.[0];
