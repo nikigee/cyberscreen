@@ -7,7 +7,9 @@
             :class="{
                 'is-friendly': entity.friendly,
                 'is-pinned': statblockUi.pinned,
-                'is-editing': statblockUi.editing
+                'is-editing': statblockUi.editing,
+                'can-scroll-up': canScrollUp,
+                'can-scroll-down': canScrollDown
             }"
             :style="popoverStyle"
             @mouseenter="statblockUi.cancelClose()"
@@ -63,7 +65,8 @@
             </div>
 
             <!-- ==================== BODY ==================== -->
-            <div class="sb-body">
+            <div ref="bodyRef" class="sb-body" @scroll.passive="updateScrollIndicators" @focusin="onBodyFocusIn">
+                <div ref="bodyContentRef" class="sb-body-content">
                 <!-- ========== PREVIEW MODE ========== -->
                 <template v-if="!statblockUi.editing">
                     <!-- Core Vitals -->
@@ -226,7 +229,7 @@
                         <div class="d-flex align-items-center gap-1">
                             <span class="sb-micro-label flex-shrink-0">TIER</span>
                             <select
-                                class="form-select form-select-sm sb-input flex-grow-1"
+                                class="form-select form-select-sm sb-input flex-grow-1 min-w-0"
                                 :value="sb.presetId || ''"
                                 @change="onPresetSelect($event.target.value)"
                             >
@@ -242,7 +245,7 @@
                             <input
                                 v-model="aiPrompt"
                                 type="text"
-                                class="form-control form-control-sm sb-input flex-grow-1"
+                                class="form-control form-control-sm sb-input flex-grow-1 min-w-0"
                                 placeholder="e.g. AA-Tier MaxTac sniper, or C-Tier Militech guard"
                                 :disabled="ai.thinking"
                                 @keydown.enter.prevent="handleAiGenerate"
@@ -332,7 +335,7 @@
                                 <input
                                     v-model="sb.acNote"
                                     type="text"
-                                    class="form-control form-control-sm sb-input flex-grow-1"
+                                    class="form-control form-control-sm sb-input flex-grow-1 min-w-0"
                                     placeholder="armor note"
                                     @input="persist"
                                 />
@@ -363,7 +366,7 @@
                                 <input
                                     v-model="sb.hpFormula"
                                     type="text"
-                                    class="form-control form-control-sm sb-input flex-grow-1"
+                                    class="form-control form-control-sm sb-input flex-grow-1 min-w-0"
                                     placeholder="2d8+2"
                                     title="Hit dice formula"
                                     @input="persist"
@@ -474,7 +477,7 @@
                                 v-model="newSkillName"
                                 list="sb-skills-datalist"
                                 type="text"
-                                class="form-control form-control-sm sb-input flex-grow-1"
+                                class="form-control form-control-sm sb-input flex-grow-1 min-w-0"
                                 placeholder="Add skill (e.g. Stealth, Perception)..."
                                 @input="onNewSkillNameInput"
                                 @keydown.enter.prevent="addSkill"
@@ -558,12 +561,12 @@
                             </button>
                         </div>
 
-                        <div v-for="(action, idx) in sb.actions" :key="action.id" class="sb-edit-card mb-2">
+                        <div v-for="(action, idx) in sb.actions" :key="action.id" class="sb-edit-card sb-action-edit-card mb-2">
                             <div class="d-flex gap-1 align-items-center mb-1">
                                 <input
                                     v-model="action.name"
                                     type="text"
-                                    class="form-control form-control-sm sb-input flex-grow-1 fw-bold"
+                                    class="form-control form-control-sm sb-input flex-grow-1 min-w-0 fw-bold"
                                     placeholder="Action / Weapon name"
                                     @input="persist"
                                 />
@@ -648,12 +651,12 @@
                             </button>
                         </div>
 
-                        <div v-for="(trait, idx) in sb.traits" :key="trait.id" class="sb-edit-card mb-1">
+                        <div v-for="(trait, idx) in sb.traits" :key="trait.id" class="sb-edit-card sb-trait-edit-card mb-1">
                             <div class="d-flex gap-1 align-items-center mb-1">
                                 <input
                                     v-model="trait.name"
                                     type="text"
-                                    class="form-control form-control-sm sb-input flex-grow-1 fw-bold"
+                                    class="form-control form-control-sm sb-input flex-grow-1 min-w-0 fw-bold"
                                     placeholder="Trait / Cyberware name"
                                     @input="persist"
                                 />
@@ -676,13 +679,14 @@
                         </div>
                     </div>
                 </template>
+                </div>
             </div>
 
             <!-- ==================== FOOTER ==================== -->
             <div class="sb-footer d-flex justify-content-between align-items-center gap-2">
                 <div
                     v-if="visibleRoll"
-                    class="sb-roll-banner font-monospace text-truncate"
+                    class="sb-roll-banner font-monospace text-truncate min-w-0"
                     :class="{
                         'is-crit': visibleRoll.isCrit,
                         'is-fumble': visibleRoll.isFumble
@@ -695,7 +699,7 @@
                     <span v-if="visibleRoll.isCrit" class="ms-1 fw-bold">CRIT!</span>
                     <span v-else-if="visibleRoll.isFumble" class="ms-1 fw-bold">FUMBLE!</span>
                 </div>
-                <div v-else class="text-muted sb-footer-hint text-truncate">
+                <div v-else class="text-muted sb-footer-hint text-truncate min-w-0">
                     <template v-if="statblockUi.editing">
                         // auto-saved to local storage
                     </template>
@@ -769,14 +773,20 @@ const { roll } = useMagicDice();
 const ai = useAIStore();
 
 const popoverRef = ref(null);
+const bodyRef = ref(null);
+const bodyContentRef = ref(null);
 const posStyle = ref({ top: '80px', left: '20px', width: '430px' });
+const canScrollUp = ref(false);
+const canScrollDown = ref(false);
 
 const newSkillName = ref('');
 const newSkillBonus = ref(0);
 const aiPrompt = ref('');
 const prepNotice = ref(null);
 let noticeTimer = null;
+let focusTimer = null;
 let resizeObserver = null;
+let positionRaf = null;
 
 const entity = computed(() => {
     if (!statblockUi.activeEntityId) return null;
@@ -832,49 +842,135 @@ function toggleEditMode() {
 }
 
 // ==================== POSITIONING ====================
+function getViewportMetrics() {
+    const vv = window.visualViewport;
+    if (vv) {
+        return {
+            left: vv.offsetLeft,
+            top: vv.offsetTop,
+            width: vv.width,
+            height: vv.height
+        };
+    }
+    return {
+        left: 0,
+        top: 0,
+        width: document.documentElement.clientWidth || window.innerWidth,
+        height: document.documentElement.clientHeight || window.innerHeight
+    };
+}
+
+function measureNaturalHeight() {
+    const el = popoverRef.value;
+    if (!el) return statblockUi.editing ? 520 : 340;
+
+    const header = el.querySelector('.sb-header');
+    const body = bodyRef.value;
+    const content = bodyContentRef.value;
+    const footer = el.querySelector('.sb-footer');
+
+    if (body && content) {
+        const popCss = window.getComputedStyle(el);
+        const bodyCss = window.getComputedStyle(body);
+        const borderY = (parseFloat(popCss.borderTopWidth) || 0) + (parseFloat(popCss.borderBottomWidth) || 0);
+        const bodyPadY = (parseFloat(bodyCss.paddingTop) || 0) + (parseFloat(bodyCss.paddingBottom) || 0);
+        const headerH = header ? header.getBoundingClientRect().height : 0;
+        const contentH = content.getBoundingClientRect().height;
+        const footerH = footer ? footer.getBoundingClientRect().height : 0;
+        const total = headerH + bodyPadY + contentH + footerH + borderY;
+        if (total > 0) return Math.ceil(total) + 2;
+    }
+
+    return el.offsetHeight || (statblockUi.editing ? 520 : 340);
+}
+
+function updateScrollIndicators() {
+    const body = bodyRef.value;
+    if (!body) {
+        canScrollUp.value = false;
+        canScrollDown.value = false;
+        return;
+    }
+    const maxScroll = body.scrollHeight - body.clientHeight;
+    canScrollUp.value = body.scrollTop > 2;
+    canScrollDown.value = maxScroll > 2 && body.scrollTop < maxScroll - 2;
+}
+
 function computePosition() {
     if (!entity.value) return;
 
-    const vw = window.innerWidth;
-    const vh = window.innerHeight;
-    const margin = 12;
+    const vp = getViewportMetrics();
+    const compact = vp.width < 576 || vp.height < 560;
+    const margin = compact ? 8 : 12;
     const desiredWidth = statblockUi.editing ? 500 : 430;
-    const width = Math.min(desiredWidth, vw - margin * 2);
-    const measuredHeight = popoverRef.value?.offsetHeight || (statblockUi.editing ? 520 : 340);
+    const maxWidth = Math.max(240, Math.floor(vp.width - margin * 2));
+    const width = Math.min(desiredWidth, maxWidth);
+
+    const maxAvailableHeight = Math.max(80, Math.floor(vp.height - margin * 2));
+    const naturalHeight = measureNaturalHeight();
+    const effectiveHeight = Math.min(naturalHeight, maxAvailableHeight);
     const rect = statblockUi.anchorRect;
+
+    const minLeft = Math.ceil(vp.left + margin);
+    const maxLeft = Math.max(minLeft, Math.floor(vp.left + vp.width - width - margin));
+    const minTop = Math.ceil(vp.top + margin);
+    const maxTop = Math.max(minTop, Math.floor(vp.top + vp.height - effectiveHeight - margin));
 
     let left;
     let top;
 
-    if (!rect || vw < 576) {
-        left = Math.max(margin, Math.round((vw - width) / 2));
-        top = rect
-            ? Math.min(Math.max(margin, Math.round(rect.bottom + 8)), Math.max(margin, vh - measuredHeight - margin))
-            : Math.max(margin, Math.round((vh - measuredHeight) / 2));
+    if (!rect || vp.width < 576) {
+        left = Math.round(vp.left + (vp.width - width) / 2);
+        top = rect && !statblockUi.editing
+            ? Math.round(rect.bottom + 8)
+            : Math.round(vp.top + (vp.height - effectiveHeight) / 2);
     } else {
         // Prefer opening to the left of the right-edge statblock spine so Console/Dice remain visible
         const preferredLeft = Math.round(rect.left - width - 10);
-        if (preferredLeft >= margin) {
+        if (preferredLeft >= minLeft) {
             left = preferredLeft;
         } else {
-            left = Math.min(Math.round(rect.right + 10), Math.max(margin, vw - width - margin));
-            if (left < margin) left = margin;
+            left = Math.round(rect.right + 10);
         }
-
         top = Math.round(rect.top - 10);
-        if (top + measuredHeight > vh - margin) {
-            top = Math.max(margin, vh - measuredHeight - margin);
-        }
-        if (top < margin) {
-            top = margin;
-        }
     }
 
-    posStyle.value = {
+    left = Math.min(Math.max(left, minLeft), maxLeft);
+    top = Math.min(Math.max(top, minTop), maxTop);
+
+    const maxHeight = Math.max(80, Math.floor(vp.top + vp.height - top - margin));
+    const needsScroll = naturalHeight > maxHeight;
+
+    const nextStyle = {
         top: `${top}px`,
         left: `${left}px`,
-        width: `${width}px`
+        width: `${width}px`,
+        maxHeight: `${maxHeight}px`
     };
+    if (needsScroll) {
+        nextStyle.height = `${maxHeight}px`;
+    }
+
+    const prev = posStyle.value;
+    if (
+        prev.top !== nextStyle.top ||
+        prev.left !== nextStyle.left ||
+        prev.width !== nextStyle.width ||
+        prev.maxHeight !== nextStyle.maxHeight ||
+        prev.height !== nextStyle.height
+    ) {
+        posStyle.value = nextStyle;
+    }
+
+    nextTick(updateScrollIndicators);
+}
+
+function scheduleComputePosition() {
+    if (positionRaf !== null) return;
+    positionRaf = window.requestAnimationFrame(() => {
+        positionRaf = null;
+        computePosition();
+    });
 }
 
 function attachResizeObserver() {
@@ -882,18 +978,44 @@ function attachResizeObserver() {
         resizeObserver.disconnect();
         resizeObserver = null;
     }
-    if (popoverRef.value && typeof ResizeObserver !== 'undefined') {
+    if (typeof ResizeObserver !== 'undefined') {
         resizeObserver = new ResizeObserver(() => {
-            computePosition();
+            scheduleComputePosition();
         });
-        resizeObserver.observe(popoverRef.value);
+        if (popoverRef.value) resizeObserver.observe(popoverRef.value);
+        if (bodyContentRef.value) resizeObserver.observe(bodyContentRef.value);
     }
+}
+
+function onBodyFocusIn(event) {
+    const target = event.target;
+    if (!target || typeof target.scrollIntoView !== 'function') return;
+    if (focusTimer) clearTimeout(focusTimer);
+    // Allow virtual keyboard / viewport resize to settle before scrolling focused input into view
+    focusTimer = setTimeout(() => {
+        focusTimer = null;
+        if (bodyRef.value?.contains(target) && document.activeElement === target) {
+            target.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        }
+    }, 120);
 }
 
 watch(
     () => [statblockUi.activeEntityId, statblockUi.editing, statblockUi.anchorRect],
     async () => {
-        if (!entity.value) return;
+        if (!entity.value) {
+            if (resizeObserver) {
+                resizeObserver.disconnect();
+                resizeObserver = null;
+            }
+            if (positionRaf !== null) {
+                window.cancelAnimationFrame(positionRaf);
+                positionRaf = null;
+            }
+            canScrollUp.value = false;
+            canScrollDown.value = false;
+            return;
+        }
         await nextTick();
         attachResizeObserver();
         computePosition();
@@ -902,12 +1024,19 @@ watch(
 );
 
 watch(
-    () => statblockUi.activeEntityId,
-    () => {
-        prepNotice.value = null;
-        aiPrompt.value = '';
-        newSkillName.value = '';
-        newSkillBonus.value = 0;
+    () => [statblockUi.activeEntityId, statblockUi.editing],
+    async ([newId], [oldId] = []) => {
+        if (newId !== oldId) {
+            prepNotice.value = null;
+            aiPrompt.value = '';
+            newSkillName.value = '';
+            newSkillBonus.value = 0;
+        }
+        await nextTick();
+        if (bodyRef.value) {
+            bodyRef.value.scrollTop = 0;
+            updateScrollIndicators();
+        }
     }
 );
 
@@ -1160,10 +1289,16 @@ function removeSkill(idx) {
     persist();
 }
 
-function addWeapon(presetKey) {
+async function addWeapon(presetKey) {
     if (!sb.value) return;
     sb.value.actions.push(createWeaponAction(presetKey, sb.value));
     persist();
+    await nextTick();
+    computePosition();
+    const cards = bodyRef.value?.querySelectorAll('.sb-action-edit-card');
+    const lastCard = cards?.[cards.length - 1];
+    lastCard?.scrollIntoView({ block: 'nearest' });
+    updateScrollIndicators();
 }
 
 function removeAction(idx) {
@@ -1183,7 +1318,7 @@ function onActionToHitInput(action, rawVal) {
     persist();
 }
 
-function addTrait() {
+async function addTrait() {
     if (!sb.value) return;
     sb.value.traits.push({
         id: makeItemId('tr'),
@@ -1191,6 +1326,12 @@ function addTrait() {
         desc: ''
     });
     persist();
+    await nextTick();
+    computePosition();
+    const cards = bodyRef.value?.querySelectorAll('.sb-trait-edit-card');
+    const lastCard = cards?.[cards.length - 1];
+    lastCard?.scrollIntoView({ block: 'nearest' });
+    updateScrollIndicators();
 }
 
 function removeTrait(idx) {
@@ -1213,10 +1354,24 @@ function handleKeyDown(event) {
     }
 }
 
-function handleViewportChange() {
+function handleViewportChange(event) {
+    if (!statblockUi.activeEntityId) return;
+    // Ignore scroll events originating inside the popover itself so inner scrolling doesn't thrash positioning
+    if (event?.type === 'scroll' && popoverRef.value && event.target instanceof Node && popoverRef.value.contains(event.target)) {
+        return;
+    }
+    statblockUi.updateAnchorRect();
+    scheduleComputePosition();
+}
+
+function handleVisualViewportChange() {
     if (!statblockUi.activeEntityId) return;
     statblockUi.updateAnchorRect();
     computePosition();
+    const activeEl = document.activeElement;
+    if (activeEl && bodyRef.value?.contains(activeEl) && typeof activeEl.scrollIntoView === 'function') {
+        activeEl.scrollIntoView({ block: 'nearest' });
+    }
 }
 
 onMounted(() => {
@@ -1224,6 +1379,8 @@ onMounted(() => {
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('resize', handleViewportChange, { passive: true });
     window.addEventListener('scroll', handleViewportChange, { passive: true, capture: true });
+    window.visualViewport?.addEventListener('resize', handleVisualViewportChange, { passive: true });
+    window.visualViewport?.addEventListener('scroll', handleVisualViewportChange, { passive: true });
 });
 
 onUnmounted(() => {
@@ -1231,8 +1388,12 @@ onUnmounted(() => {
     window.removeEventListener('keydown', handleKeyDown);
     window.removeEventListener('resize', handleViewportChange);
     window.removeEventListener('scroll', handleViewportChange, true);
+    window.visualViewport?.removeEventListener('resize', handleVisualViewportChange);
+    window.visualViewport?.removeEventListener('scroll', handleVisualViewportChange);
     if (resizeObserver) resizeObserver.disconnect();
+    if (positionRaf !== null) window.cancelAnimationFrame(positionRaf);
     if (noticeTimer) clearTimeout(noticeTimer);
+    if (focusTimer) clearTimeout(focusTimer);
 });
 </script>
 
@@ -1243,8 +1404,10 @@ onUnmounted(() => {
     position: fixed;
     z-index: 1045;
     max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
     display: flex;
     flex-direction: column;
+    overflow: hidden;
     background: #07080a;
     border: 1px solid var(--sb-accent);
     box-shadow: 0 12px 32px rgba(0, 0, 0, 0.92), 0 0 14px rgba(var(--sb-accent-rgb), 0.22);
@@ -1259,9 +1422,21 @@ onUnmounted(() => {
     &.is-editing {
         z-index: 1052;
     }
+
+    &.can-scroll-up .sb-header {
+        box-shadow: 0 6px 12px -4px rgba(0, 0, 0, 0.85);
+    }
+
+    &.can-scroll-down .sb-footer {
+        box-shadow: 0 -8px 14px -4px rgba(0, 0, 0, 0.92);
+        border-top-color: rgba(var(--sb-accent-rgb), 0.45);
+    }
 }
 
 .sb-header {
+    flex-shrink: 0;
+    position: relative;
+    z-index: 1;
     padding: 0.55rem 0.7rem;
     background: rgba(var(--sb-accent-rgb), 0.12);
     border-bottom: 1px solid rgba(var(--sb-accent-rgb), 0.5);
@@ -1327,9 +1502,35 @@ onUnmounted(() => {
 }
 
 .sb-body {
-    padding: 0.6rem 0.7rem;
+    padding: 0.6rem 0.7rem 0.9rem;
     overflow-y: auto;
+    overflow-x: hidden;
     flex: 1 1 auto;
+    min-height: 0;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(var(--sb-accent-rgb), 0.55) rgba(255, 255, 255, 0.04);
+
+    &::-webkit-scrollbar {
+        width: 7px;
+    }
+
+    &::-webkit-scrollbar-track {
+        background: rgba(255, 255, 255, 0.04);
+    }
+
+    &::-webkit-scrollbar-thumb {
+        background: rgba(var(--sb-accent-rgb), 0.45);
+
+        &:hover {
+            background: rgba(var(--sb-accent-rgb), 0.75);
+        }
+    }
+}
+
+.sb-body-content {
+    min-width: 0;
 }
 
 .sb-vitals {
@@ -1752,9 +1953,12 @@ onUnmounted(() => {
 
 /* ==================== FOOTER ==================== */
 .sb-footer {
+    flex-shrink: 0;
+    position: relative;
+    z-index: 1;
     padding: 0.4rem 0.7rem;
     border-top: 1px solid rgba(255, 255, 255, 0.12);
-    background: rgba(255, 255, 255, 0.02);
+    background: #0a0c10;
     min-height: 34px;
 }
 
@@ -1813,6 +2017,16 @@ onUnmounted(() => {
     }
     .sb-action-fields {
         grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 420px) {
+    .sb-abilities {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .sb-footer {
+        flex-wrap: wrap;
+        row-gap: 0.3rem;
     }
 }
 </style>

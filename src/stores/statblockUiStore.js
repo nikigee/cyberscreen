@@ -17,7 +17,7 @@ export const useStatblockUiStore = defineStore('statblockUi', () => {
             return;
         }
         const r = el.getBoundingClientRect();
-        anchorRect.value = {
+        const next = {
             top: r.top,
             left: r.left,
             right: r.right,
@@ -25,6 +25,19 @@ export const useStatblockUiStore = defineStore('statblockUi', () => {
             width: r.width,
             height: r.height
         };
+        const prev = anchorRect.value;
+        if (
+            prev &&
+            Math.abs(prev.top - next.top) < 0.5 &&
+            Math.abs(prev.left - next.left) < 0.5 &&
+            Math.abs(prev.right - next.right) < 0.5 &&
+            Math.abs(prev.bottom - next.bottom) < 0.5 &&
+            Math.abs(prev.width - next.width) < 0.5 &&
+            Math.abs(prev.height - next.height) < 0.5
+        ) {
+            return;
+        }
+        anchorRect.value = next;
     }
 
     function updateAnchorRect() {
